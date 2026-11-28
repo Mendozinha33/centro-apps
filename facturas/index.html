@@ -399,6 +399,11 @@
                 <datalist id="formasPago"><option value="TRANSFERENCIA BANCARIA"><option value="DOMICILIACIÓN BANCARIA"><option value="EFECTIVO"><option value="BIZUM"></datalist></div>
               <div class="campo"><label for="fIva">Tipo de IVA</label><select id="fIva"></select></div>
             </div>
+            <div class="campo" id="cajaExencion" hidden>
+              <label for="fNotaIva">Frase de exención (sale en la factura al 0%)</label>
+              <textarea id="fNotaIva" rows="2"></textarea>
+              <p class="ayuda">Las facturas sin IVA tienen que decir por qué no lo llevan. Cámbiala si a tu caso le corresponde otro artículo.</p>
+            </div>
             <div class="campo">
               <label for="fCuenta">Cuenta bancaria que sale en la factura</label>
               <div class="fila-num"><select id="fCuenta"></select>
@@ -476,6 +481,8 @@
             <div class="campo"><label for="aFormaPago">Forma de pago</label><input id="aFormaPago" list="formasPago"></div>
             <div class="campo"><label for="aIva">IVA por defecto</label><select id="aIva"></select></div>
           </div>
+          <div class="campo"><label for="aExencion">Frase de exención para las facturas al 0%</label>
+            <textarea id="aExencion" rows="2"></textarea></div>
           <div class="ok" id="okAjustes" hidden></div>
           <div class="error" id="errorAjustes" hidden></div>
           <div class="pie-editor">
@@ -554,7 +561,8 @@
 
 const OSEMY = {
   emisor: { nombre:'OSEMY SPORT ARAVACA 2022 S.L', nif:'B72676158', direccion:'Calle Sepúlveda 133 BJ D\n28011 Madrid' },
-  contacto: 'OSCAR MARTOS 648 64 74 97', forma_pago: 'TRANSFERENCIA BANCARIA', iva: 21
+  contacto: 'OSCAR MARTOS 648 64 74 97', forma_pago: 'TRANSFERENCIA BANCARIA', iva: 21,
+  texto_exencion: 'Operación exenta de IVA según el artículo 20 de la Ley 37/1992, del Impuesto sobre el Valor Añadido.'
 };
 const P = window.PdfFactura;
 const hoy = new Date();
@@ -865,6 +873,8 @@ function abrirEditor(f, duplicar){
 
   LINEAS = d && d.lineas && d.lineas.length ? d.lineas.map(l => ({ ref:l.ref||'', cantidad:l.cantidad, descripcion:l.descripcion||'', pvp:l.pvp, dto:l.dto||'' })) : [lineaVacia()];
   ponerIva('fIva', d ? d.iva : AJUSTES.iva);
+  $('fNotaIva').value = (d && d.nota_iva) ? d.nota_iva : textoExencion();
+  verExencion();
   $('fFormaPago').value = d && !duplicar ? (d.forma_pago || '') : (AJUSTES.forma_pago || '');
   pintarSelectorCuentas(d && d.cuenta ? d.cuenta.iban : null);
   pintarEmisor(); pintarLineas(); refrescar();
@@ -921,7 +931,14 @@ function mirarSiEsCliente(){
 $('fDeNombre').addEventListener('input', rellenarCliente);
 $('fDeNombre').addEventListener('change', rellenarCliente);
 ['fDeNombre','fDeNif','fDeDir','fFormaPago','fCuenta'].forEach(id => $(id).addEventListener('input', refrescar));
-$('fIva').addEventListener('change', refrescar);
+function textoExencion(){ return (AJUSTES.texto_exencion != null && AJUSTES.texto_exencion !== '') ? AJUSTES.texto_exencion : OSEMY.texto_exencion; }
+function verExencion(){
+  const cero = aNumero($('fIva').value) === 0;
+  $('cajaExencion').hidden = !cero;
+  if (cero && !$('fNotaIva').value.trim()) $('fNotaIva').value = textoExencion();
+}
+$('fIva').addEventListener('change', () => { verExencion(); refrescar(); });
+$('fNotaIva').addEventListener('input', refrescar);
 $('fCuenta').addEventListener('change', refrescar);
 
 /* --- número y fecha --- */
@@ -1014,6 +1031,7 @@ function facturaEnPantalla(){
     numero: $('fNumero').value.trim(), fecha: $('fFecha').value,
     emisor: { nombre: emisorFactura.nombre.trim(), nif: emisorFactura.nif.trim(), direccion: emisorFactura.direccion.trim() },
     destinatario: { nombre: $('fDeNombre').value.trim(), nif: $('fDeNif').value.trim(), direccion: $('fDeDir').value.trim() },
+    nota_iva: iva === 0 ? $('fNotaIva').value.trim() : '',
     lineas, iva, forma_pago: $('fFormaPago').value.trim(), cuenta: cuentaElegida(), contacto: contactoFactura.trim(),
     base, cuota_iva: cuota, total: r2(base + cuota)
   };
@@ -1071,6 +1089,7 @@ function pintarPrevia(d){
   if (yi > 165) h += t(62, 164, '(sigue en otra hoja; mira el PDF)', 'font-size:8pt;width:61mm;text-align:center;color:#777');
   // pie
   const F = 170;
+  if (d.iva === 0 && d.nota_iva) h += t(20, F - 9.5, d.nota_iva, 'font-size:8pt;width:168mm;line-height:3.6mm;height:8mm;display:flex;align-items:flex-end');
   h += '<div style="left:18mm;top:' + mm(F) + ';width:173mm;height:21mm;border-top:.5mm solid #000;border-bottom:.5mm solid #000;box-sizing:border-box"></div>';
   h += '<div style="left:124mm;top:' + mm(F) + ';height:21mm;border-left:.5mm solid #000"></div>';
   h += '<div style="left:124mm;top:' + mm(F + 14.8) + ';width:67mm;border-top:.2mm solid #000"></div>';
@@ -1151,6 +1170,7 @@ function pintarAjustes(){
   $('aNombre').value = AJUSTES.emisor.nombre || ''; $('aNif').value = AJUSTES.emisor.nif || '';
   $('aDir').value = AJUSTES.emisor.direccion || ''; $('aContacto').value = AJUSTES.contacto || '';
   $('aFormaPago').value = AJUSTES.forma_pago || ''; ponerIva('aIva', AJUSTES.iva);
+  $('aExencion').value = textoExencion();
   pintarCuentas();
 }
 function pintarCuentas(){
@@ -1186,14 +1206,15 @@ $('btnGuardarAjustes').onclick = async function(){
   this.disabled = true;
   const ok = await guardarAjustes({
     emisor: { nombre: $('aNombre').value, nif: $('aNif').value, direccion: $('aDir').value },
-    contacto: $('aContacto').value, forma_pago: $('aFormaPago').value, iva: $('aIva').value
+    contacto: $('aContacto').value, forma_pago: $('aFormaPago').value, iva: $('aIva').value,
+    texto_exencion: $('aExencion').value
   });
   if (ok) mostrar('okAjustes', 'Guardado. Las facturas nuevas saldrán con estos datos; las ya archivadas no cambian.');
   this.disabled = false;
 };
 $('btnAjustesOsemy').onclick = () => {
   $('aNombre').value = OSEMY.emisor.nombre; $('aNif').value = OSEMY.emisor.nif; $('aDir').value = OSEMY.emisor.direccion;
-  $('aContacto').value = OSEMY.contacto; $('aFormaPago').value = OSEMY.forma_pago; ponerIva('aIva', OSEMY.iva);
+  $('aContacto').value = OSEMY.contacto; $('aFormaPago').value = OSEMY.forma_pago; ponerIva('aIva', OSEMY.iva); $('aExencion').value = OSEMY.texto_exencion;
   mostrar('okAjustes', 'Puestos los datos de OSEMY. Pulsa «Guardar» para quedártelos.');
 };
 

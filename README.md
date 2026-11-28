@@ -87,3 +87,6 @@ Facturas con el modelo de OSEMY y su archivo, con la misma cuenta que Mi calenda
   «Clientes» para altas, cambios y bajas, y «Traer los de mis facturas». En el editor, al escribir un nombre
   que coincide con un cliente se rellenan NIF y dirección; si el destinatario no es cliente, se ofrece guardarlo.
 - IVA en desplegable: 21, 10, 4 y 0 % (si una factura importada trae otro tipo, se añade a la lista para esa factura).
+- Facturas al 0%: llevan una frase de exención (`datos.nota_iva`) encima del pie, en el PDF y en la vista previa.
+  Por defecto es la de `ajustes.texto_exencion` (artículo 20 de la Ley 37/1992), editable en «Datos del emisor»
+  y en cada factura. Al importar, esa frase se reconoce y no se mezcla con los conceptos.

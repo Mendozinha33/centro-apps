@@ -13,6 +13,7 @@ const AJUSTES_INICIALES = {
     direccion: 'Calle Sepúlveda 133 BJ D\n28011 Madrid'
   },
   contacto: 'OSCAR MARTOS 648 64 74 97',
+  texto_exencion: 'Operación exenta de IVA según el artículo 20 de la Ley 37/1992, del Impuesto sobre el Valor Añadido.',
   forma_pago: 'TRANSFERENCIA BANCARIA',
   iva: 21,
   cuentas: [{ alias: 'Cuenta principal', iban: 'ES55 2085 9975 4703 3034 0759' }],
@@ -79,6 +80,7 @@ function limpiarAjustes(a){
     emisor: limpiarEmisor(a.emisor),
     contacto: txt(a.contacto, 150),
     forma_pago: txt(a.forma_pago, 100),
+    texto_exencion: txt(a.texto_exencion, 300),
     iva: isFinite(iva) && iva >= 0 && iva <= 100 ? iva : 21,
     cuentas, cuenta_defecto: def
   }
@@ -125,6 +127,7 @@ function limpiarFactura(f){
       emisor: limpiarEmisor(f.emisor),
       destinatario, lineas, iva,
       forma_pago: txt(f.forma_pago, 100),
+      nota_iva: iva === 0 ? txt(f.nota_iva, 300) : '',
       cuenta: limpiarCuenta(f.cuenta),
       contacto: txt(f.contacto, 150),
       base, cuota_iva: cuota, total: r2(base + cuota),

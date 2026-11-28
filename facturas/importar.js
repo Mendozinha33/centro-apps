@@ -103,7 +103,7 @@
   /* conceptos y pie de una o varias páginas de la misma factura */
   function leerCuerpo(paginas){
     const lineas = []
-    let base = NaN, cuota = NaN, total = NaN, iva = NaN, forma = '', iban = '', contacto = ''
+    let base = NaN, cuota = NaN, total = NaN, iva = NaN, forma = '', iban = '', contacto = '', nota = ''
     for (const pg of paginas){
       const { items } = pg
       const cabs = {}
@@ -118,7 +118,13 @@
       const yFin = pie ? pie.y - 2 : pg.alto - 40
 
       renglones(items.filter(i => i.y > cab.y + 4 && i.y < yFin)).forEach(f => {
-        if (/SIGUE EN LA PAGINA/.test(norm(f.items.map(i => i.t).join(' ')))) return
+        const texto = f.items.map(i => i.t).join(' ')
+        if (/SIGUE EN LA PAGINA/.test(norm(texto))) return
+        // frase de exención de las facturas al 0%: no es un concepto
+        if (/EXENTA DE IVA|EXENTO DE IVA|NO SUJETA|LEY 37\/1992|ARTICULO \d+.*IVA/.test(norm(texto)) && !/€/.test(texto)){
+          nota = nota ? nota + ' ' + texto : texto
+          return
+        }
         const fila = {}
         f.items.forEach(i => {
           const centro = i.x + i.w / 2
@@ -171,7 +177,7 @@
         contacto = mismo.replace(/^(TLF CONTACTO|TEL[EÉ]FONO( DE CONTACTO)?|TEL\.? CONTACTO):?\s*/i, '').trim()
       }
     }
-    return { lineas, base, cuota, total, iva, forma, iban, contacto }
+    return { lineas, base, cuota, total, iva, forma, iban, contacto, nota }
   }
 
   /* resultado: lista de facturas encontradas en el PDF, cada una con { datos, avisos } */
@@ -213,7 +219,7 @@
         avisos,
         datos: {
           numero: c.numero, fecha: c.fecha, emisor: c.emisor, destinatario: c.destinatario,
-          lineas, iva, forma_pago: cuerpo.forma, cuenta: { alias: '', iban: cuerpo.iban }, contacto: cuerpo.contacto,
+          lineas, iva, nota_iva: iva === 0 ? cuerpo.nota : '', forma_pago: cuerpo.forma, cuenta: { alias: '', iban: cuerpo.iban }, contacto: cuerpo.contacto,
           base, cuota_iva: cuota, total: r2(base + cuota)
         }
       }

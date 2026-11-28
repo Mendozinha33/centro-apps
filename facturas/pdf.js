@@ -111,6 +111,12 @@
     let yi = top + ALTO_CAB + 4.4
     const limiteUltima = 239 - LEGAL_ALTO - PIE   // 170: donde empieza el pie en la última hoja
     const limiteIntermedia = BAJO_PAG - 4
+    // facturas al 0%: frase de exención encima del pie (resta sitio a los conceptos)
+    const nota = Number(d.iva) === 0 && String(d.nota_iva || '').trim() ? String(d.nota_iva).trim() : ''
+    doc.setFontSize(8)
+    const trozosNota = nota ? doc.splitTextToSize(nota, DER - IZQ - 6) : []
+    doc.setFontSize(9)
+    const limiteConceptos = limiteUltima - (trozosNota.length ? trozosNota.length * 3.6 + 3 : 0)
 
     const restoCabe = (desde) => {
       let total = 0
@@ -121,7 +127,7 @@
     for (let i = 0; i < filas.length; i++){
       const f = filas[i]
       // ¿cabe esta fila y todo lo que queda, con el pie, en esta hoja?
-      const cabeTodo = yi + restoCabe(i) - 4.4 <= limiteUltima
+      const cabeTodo = yi + restoCabe(i) - 4.4 <= limiteConceptos
       if (!cabeTodo && yi + f.alto - 4.4 > limiteIntermedia){
         // cerrar la hoja actual y pasar a otra
         doc.setLineWidth(0.5); doc.rect(IZQ, top, DER - IZQ, BAJO_PAG - top)
@@ -139,7 +145,7 @@
     }
 
     // si lo último no deja sitio para el pie, el pie va en una hoja nueva
-    if (yi - 4.4 > limiteUltima){
+    if (yi - 4.4 > limiteConceptos){
       doc.setLineWidth(0.5); doc.rect(IZQ, top, DER - IZQ, BAJO_PAG - top)
       doc.addPage(); top = 20; cabeceraTabla(top)
     }
@@ -152,6 +158,12 @@
     doc.line(IZQ, F + PIE, DER, F + PIE)
     doc.line(COL[3] + 0.5, F, COL[3] + 0.5, F + PIE)
     doc.setLineWidth(0.2); doc.line(COL[3] + 0.5, F + 14.8, DER, F + 14.8)
+
+    if (trozosNota.length){
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8)
+      let yn = F - 2.6 - (trozosNota.length - 1) * 3.6
+      trozosNota.forEach(t => { doc.text(t, 20, yn); yn += 3.6 })
+    }
 
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9)
     doc.text('FORMA DE PAGO:', 19, F + 3.8)
