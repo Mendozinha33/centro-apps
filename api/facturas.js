@@ -1,0 +1,198 @@
+/* Mis facturas: hacer facturas con el modelo de OSEMY y dejarlas archivadas.
+   Misma cuenta que el calendario. Las tablas se crean solas la primera vez.
+   Cada factura guarda una copia completa de sus datos (emisor, destinatario, líneas, cuenta),
+   así que si mañana cambian los datos por defecto, las facturas ya hechas no cambian. */
+import { bd, faltanAjustes, quienEsVivo } from '../lib/comun.js'
+
+const AJUSTES_INICIALES = {
+  emisor: {
+    nombre: 'OSEMY SPORT ARAVACA 2022 S.L',
+    nif: 'B72676158',
+    direccion: 'Calle Sepúlveda 133 BJ D\n28011 Madrid'
+  },
+  contacto: 'OSCAR MARTOS 648 64 74 97',
+  forma_pago: 'TRANSFERENCIA BANCARIA',
+  iva: 21,
+  cuentas: [{ alias: 'Cuenta principal', iban: 'ES55 2085 9975 4703 3034 0759' }],
+  cuenta_defecto: 0
+}
+
+let tablasListas = false
+async function prepararTablas(sql){
+  if (tablasListas) return
+  await sql`create table if not exists factura_ajustes (
+    usuario_id text primary key, datos jsonb not null, actualizado timestamptz not null default now())`
+  await sql`create table if not exists facturas (
+    id serial primary key, usuario_id text not null, numero text not null,
+    fecha date not null, cliente text not null default '',
+    base numeric(14,2) not null default 0, cuota_iva numeric(14,2) not null default 0,
+    total numeric(14,2) not null default 0, datos jsonb not null,
+    creado timestamptz not null default now(), actualizado timestamptz not null default now(),
+    unique (usuario_id, numero))`
+  await sql`create index if not exists facturas_usuario_fecha on facturas (usuario_id, fecha desc)`
+  tablasListas = true
+}
+
+/* ---------- limpieza de lo que llega ---------- */
+const txt = (v, max) => String(v == null ? '' : v).replace(/\r/g, '').trim().slice(0, max)
+function num(v){
+  if (v === '' || v == null) return 0
+  const n = Number(String(v).replace(/\s/g, '').replace(',', '.'))
+  return isFinite(n) ? n : NaN
+}
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100
+
+function limpiarEmisor(e){
+  e = e || {}
+  return { nombre: txt(e.nombre, 150), nif: txt(e.nif, 30), direccion: txt(e.direccion, 300) }
+}
+function limpiarCuenta(c){
+  c = c || {}
+  const iban = txt(c.iban, 50).toUpperCase().replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim()
+  return { alias: txt(c.alias, 80), iban }
+}
+
+function limpiarAjustes(a){
+  a = a || {}
+  const cuentas = (Array.isArray(a.cuentas) ? a.cuentas : []).slice(0, 20).map(limpiarCuenta).filter(c => c.iban)
+  const iva = num(a.iva)
+  let def = Number(a.cuenta_defecto) || 0
+  if (def < 0 || def >= cuentas.length) def = 0
+  return {
+    emisor: limpiarEmisor(a.emisor),
+    contacto: txt(a.contacto, 150),
+    forma_pago: txt(a.forma_pago, 100),
+    iva: isFinite(iva) && iva >= 0 && iva <= 100 ? iva : 21,
+    cuentas, cuenta_defecto: def
+  }
+}
+
+function limpiarFactura(f){
+  f = f || {}
+  const numero = txt(f.numero, 40)
+  const fecha = String(f.fecha || '')
+  if (!numero) return { error: 'Falta el número de factura.' }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || isNaN(Date.parse(fecha))) return { error: 'La fecha no es válida.' }
+  const destinatario = {
+    nombre: txt((f.destinatario || {}).nombre, 150),
+    nif: txt((f.destinatario || {}).nif, 30),
+    direccion: txt((f.destinatario || {}).direccion, 300)
+  }
+  if (!destinatario.nombre) return { error: 'Falta el nombre del destinatario.' }
+  const lineas = []
+  for (const l of (Array.isArray(f.lineas) ? f.lineas : []).slice(0, 40)){
+    const linea = {
+      ref: txt(l.ref, 30), descripcion: txt(l.descripcion, 600),
+      cantidad: num(l.cantidad), pvp: num(l.pvp), dto: num(l.dto)
+    }
+    if (!linea.descripcion && !linea.pvp && !linea.ref) continue
+    if (![linea.cantidad, linea.pvp, linea.dto].every(isFinite)) return { error: 'Hay una línea con un número mal escrito.' }
+    if (linea.dto < 0 || linea.dto > 100) return { error: 'El descuento tiene que estar entre 0 y 100.' }
+    if (Math.abs(linea.cantidad) > 1e7 || Math.abs(linea.pvp) > 1e10) return { error: 'Hay un importe demasiado grande.' }
+    lineas.push(linea)
+  }
+  if (!lineas.length) return { error: 'La factura necesita al menos una línea con su descripción y precio.' }
+  const iva = num(f.iva)
+  if (!isFinite(iva) || iva < 0 || iva > 100) return { error: 'El IVA no es válido.' }
+
+  let base = 0
+  for (const l of lineas){
+    l.importe = r2(l.cantidad * l.pvp * (1 - l.dto / 100))
+    base += l.importe
+  }
+  base = r2(base)
+  const cuota = r2(base * iva / 100)
+  return {
+    datos: {
+      numero, fecha,
+      emisor: limpiarEmisor(f.emisor),
+      destinatario, lineas, iva,
+      forma_pago: txt(f.forma_pago, 100),
+      cuenta: limpiarCuenta(f.cuenta),
+      contacto: txt(f.contacto, 150),
+      base, cuota_iva: cuota, total: r2(base + cuota)
+    }
+  }
+}
+
+export default async function handler(req, res){
+  if (faltanAjustes()) return res.status(500).json({ error: 'El servidor todavía no tiene puestos sus dos ajustes.' })
+  const yo = await quienEsVivo(req)
+  if (!yo) return res.status(401).json({ error: 'Vuelve a entrar.' })
+  const sql = bd()
+  const uid = String(yo.id)
+
+  try {
+    await prepararTablas(sql)
+
+    if (req.method === 'GET'){
+      const a = await sql`select datos from factura_ajustes where usuario_id = ${uid}`
+      const facturas = await sql`
+        select id, numero, to_char(fecha,'YYYY-MM-DD') as fecha, cliente,
+               base::float8 as base, cuota_iva::float8 as cuota_iva, total::float8 as total, datos
+        from facturas where usuario_id = ${uid}
+        order by fecha desc, id desc`
+      return res.status(200).json({
+        ajustes: a.length ? { ...AJUSTES_INICIALES, ...a[0].datos } : AJUSTES_INICIALES,
+        facturas
+      })
+    }
+
+    const cuerpo = req.body || {}
+
+    if (req.method === 'PUT' && cuerpo.accion === 'ajustes'){
+      const datos = limpiarAjustes(cuerpo.ajustes)
+      if (!datos.emisor.nombre) return res.status(400).json({ error: 'Falta el nombre de quien emite la factura.' })
+      await sql`
+        insert into factura_ajustes (usuario_id, datos) values (${uid}, ${JSON.stringify(datos)}::jsonb)
+        on conflict (usuario_id) do update set datos = excluded.datos, actualizado = now()`
+      return res.status(200).json({ ajustes: datos })
+    }
+
+    if (req.method === 'POST' || req.method === 'PUT'){
+      const limpia = limpiarFactura(cuerpo.factura)
+      if (limpia.error) return res.status(400).json({ error: limpia.error })
+      const d = limpia.datos
+      const json = JSON.stringify(d)
+      try {
+        let filas
+        if (req.method === 'POST'){
+          filas = await sql`
+            insert into facturas (usuario_id, numero, fecha, cliente, base, cuota_iva, total, datos)
+            values (${uid}, ${d.numero}, ${d.fecha}, ${d.destinatario.nombre}, ${d.base}, ${d.cuota_iva}, ${d.total}, ${json}::jsonb)
+            returning id, numero, to_char(fecha,'YYYY-MM-DD') as fecha, cliente,
+                      base::float8 as base, cuota_iva::float8 as cuota_iva, total::float8 as total, datos`
+        } else {
+          const id = Number(cuerpo.id)
+          if (!id) return res.status(400).json({ error: 'Falta la factura a modificar.' })
+          filas = await sql`
+            update facturas set numero = ${d.numero}, fecha = ${d.fecha}, cliente = ${d.destinatario.nombre},
+                   base = ${d.base}, cuota_iva = ${d.cuota_iva}, total = ${d.total}, datos = ${json}::jsonb,
+                   actualizado = now()
+            where id = ${id} and usuario_id = ${uid}
+            returning id, numero, to_char(fecha,'YYYY-MM-DD') as fecha, cliente,
+                      base::float8 as base, cuota_iva::float8 as cuota_iva, total::float8 as total, datos`
+          if (!filas.length) return res.status(404).json({ error: 'Esa factura ya no existe.' })
+        }
+        return res.status(200).json({ factura: filas[0] })
+      } catch (e){
+        if (String(e.code) === '23505' || /duplicate key|unique/i.test(e.message)){
+          return res.status(409).json({ error: 'Ya hay otra factura con el número ' + d.numero + '. Pon otro número.' })
+        }
+        throw e
+      }
+    }
+
+    if (req.method === 'DELETE'){
+      const id = Number(req.query.id || cuerpo.id)
+      if (!id) return res.status(400).json({ error: 'Falta la factura a borrar.' })
+      await sql`delete from facturas where id = ${id} and usuario_id = ${uid}`
+      return res.status(200).json({ ok: true })
+    }
+
+    return res.status(405).json({ error: 'Método no permitido' })
+  } catch (e){
+    console.error('facturas:', e.message)
+    return res.status(500).json({ error: 'No se ha podido completar la operación.' })
+  }
+}

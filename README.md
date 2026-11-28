@@ -65,3 +65,15 @@ contraseña nueva o las da de baja. Cualquiera puede cambiar su propia contrase�
   corta el acceso en menos de un minuto. Todas las funciones de `/api` lo usan.
 - `api/acceso.js`: acciones `usuarios`, `alta`, `baja` y `nuevaClave` (solo el titular).
 - El Archivo de nóminas tiene su propio acceso y no cambia.
+
+## Mis facturas (`/facturas`)
+
+Facturas con el modelo de OSEMY y su archivo, con la misma cuenta que Mi calendario.
+
+- `api/facturas.js`: tablas `factura_ajustes` (emisor por defecto, contacto, forma de pago, IVA y cuentas
+  bancarias) y `facturas` (número único por usuario; cada factura guarda una copia completa de sus datos,
+  así que cambiar los datos por defecto no altera las ya hechas). Se crean solas. El servidor recalcula importes.
+- `facturas/pdf.js`: dibuja el PDF con jsPDF (se usa `/torneos/lib/jspdf.umd.min.js`), con el aspecto del
+  modelo; si hay muchos conceptos sigue en más hojas. El PDF no se guarda: se crea al descargarlo.
+- Numeración correlativa por año (`AAAA/NNNN`, siguiendo la más alta archivada de ese año) o a mano.
+- ZIP del año con fflate (`/excel/lib/fflate.min.js`), con un listado `.csv` para la gestoría.
