@@ -178,6 +178,8 @@
   .cerrar{background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:var(--apagado);padding:2px 6px;}
   .ventana__cuerpo{padding:20px 22px 24px;display:grid;gap:15px;}
 
+  .casilla{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tinta);cursor:pointer;}
+  .casilla input{width:17px;height:17px;accent-color:var(--acento-hondo);}
   .etiq-imp{font-size:11.5px;background:#EEF1F7;color:#3B4E7A;border-radius:99px;padding:1px 8px;font-weight:600;margin-left:6px;white-space:nowrap;}
   .ventana--ancha{max-width:1100px;}
   .soltar{border:2px dashed var(--linea-fuerte);border-radius:8px;padding:26px 18px;text-align:center;background:var(--suave);cursor:pointer;}
@@ -200,7 +202,7 @@
   .aviso-flotante .btn{background:#fff;}
 
   @media (max-width:1000px){
-    #rejillaAjustes{grid-template-columns:minmax(0,1fr) !important;}
+    #rejillaAjustes,#rejillaClientes{grid-template-columns:minmax(0,1fr) !important;}
     .editor{grid-template-columns:minmax(0,1fr);}
     .previa-caja{position:static;}
     .quien{display:none;}
@@ -263,6 +265,7 @@
   <nav class="pestanas" role="tablist">
     <button class="pestana" role="tab" data-vista="archivo" aria-selected="true">Facturas archivadas</button>
     <button class="pestana" role="tab" data-vista="editor" aria-selected="false" id="pestanaEditor">Nueva factura</button>
+    <button class="pestana" role="tab" data-vista="clientes" aria-selected="false">Clientes</button>
     <button class="pestana" role="tab" data-vista="ajustes" aria-selected="false">Datos del emisor y cuentas</button>
   </nav>
 
@@ -346,7 +349,9 @@
             </div>
             <div class="campo"><label for="fDeDir">Dirección</label>
               <textarea id="fDeDir" rows="2" placeholder="Calle Fuente del Rey 33&#10;28023 Madrid"></textarea>
-              <p class="ayuda">Si ya le has hecho facturas antes, al escribir el nombre te lo propone y rellena el resto.</p></div>
+              <p class="ayuda">Al escribir el nombre te propone tus clientes; al elegir uno, el NIF y la dirección se rellenan solos.</p></div>
+            <label class="casilla" id="cajaGuardarCliente" hidden><input type="checkbox" id="fGuardarCliente" checked>
+              Guardar este destinatario en mis clientes</label>
           </div>
         </div>
 
@@ -392,7 +397,7 @@
             <div class="rejilla dos">
               <div class="campo"><label for="fFormaPago">Forma de pago</label><input id="fFormaPago" list="formasPago">
                 <datalist id="formasPago"><option value="TRANSFERENCIA BANCARIA"><option value="DOMICILIACIÓN BANCARIA"><option value="EFECTIVO"><option value="BIZUM"></datalist></div>
-              <div class="campo"><label for="fIva">IVA (%)</label><input id="fIva" type="number" min="0" max="100" step="0.01" inputmode="decimal"></div>
+              <div class="campo"><label for="fIva">Tipo de IVA</label><select id="fIva"></select></div>
             </div>
             <div class="campo">
               <label for="fCuenta">Cuenta bancaria que sale en la factura</label>
@@ -417,6 +422,40 @@
     </div>
   </section>
 
+  <!-- ===================== CLIENTES ===================== -->
+  <section id="vistaClientes" hidden>
+    <div class="barra">
+      <div>
+        <h1 class="titulo">Clientes</h1>
+        <p class="sub">Da de alta a quien le haces facturas. Al poner su nombre en una factura, el NIF y la dirección salen solos.</p>
+      </div>
+      <div class="mandos"><button class="btn" id="btnTraerClientes" title="Añade a la lista los destinatarios de las facturas archivadas">Traer los de mis facturas</button></div>
+    </div>
+    <div class="rejilla" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px;padding-bottom:60px" id="rejillaClientes">
+      <div class="tarjeta" style="align-self:start">
+        <div class="tarjeta__cab"><h2 id="tituloCliente">Nuevo cliente</h2></div>
+        <div class="tarjeta__cuerpo rejilla">
+          <div class="campo"><label for="kNombre">Nombre</label><input id="kNombre" placeholder="Ej.: ARAVACA C.F."></div>
+          <div class="campo"><label for="kNif">NIF</label><input id="kNif" placeholder="Ej.: G81529984"></div>
+          <div class="campo"><label for="kDir">Dirección</label><textarea id="kDir" rows="2" placeholder="Calle Fuente del Rey 33&#10;28023 Madrid"></textarea>
+            <p class="ayuda">Calle en la primera línea; código postal y ciudad en la segunda.</p></div>
+          <div class="error" id="errorCliente" hidden></div>
+          <div class="pie-editor">
+            <button class="btn" id="btnCancelarCliente" type="button" hidden>Cancelar</button>
+            <button class="btn btn--solido" id="btnGuardarCliente" type="button">Dar de alta</button>
+          </div>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <div class="tarjeta__cab">
+          <input class="buscador" id="buscarCliente" type="search" placeholder="Buscar cliente por nombre o NIF" style="min-width:0;flex:1">
+          <span class="cuenta" id="cuentaClientes"></span>
+        </div>
+        <ul class="cuentas-lista" id="listaClientes" style="padding:0 20px"></ul>
+      </div>
+    </div>
+  </section>
+
   <!-- ===================== AJUSTES ===================== -->
   <section id="vistaAjustes" hidden>
     <div class="barra">
@@ -435,7 +474,7 @@
           <div class="campo"><label for="aContacto">Teléfono de contacto</label><input id="aContacto"></div>
           <div class="rejilla dos">
             <div class="campo"><label for="aFormaPago">Forma de pago</label><input id="aFormaPago" list="formasPago"></div>
-            <div class="campo"><label for="aIva">IVA por defecto (%)</label><input id="aIva" type="number" min="0" max="100" step="0.01"></div>
+            <div class="campo"><label for="aIva">IVA por defecto</label><select id="aIva"></select></div>
           </div>
           <div class="ok" id="okAjustes" hidden></div>
           <div class="error" id="errorAjustes" hidden></div>
@@ -608,14 +647,15 @@ async function cargar(){
   const datos = await api('/api/facturas');
   AJUSTES = datos.ajustes;
   FACTURAS = (datos.facturas || []).sort(ordenFacturas);
+  MIS_CLIENTES = datos.clientes || [];
   ver('cargando', false); ver('pantallaEntrada', false); ver('pantallaApp', true);
-  pintarArchivo(); pintarAjustes();
+  pintarArchivo(); pintarAjustes(); pintarClientes();
 }
 
 /* ---------- pestañas ---------- */
 function irA(vista){
   document.querySelectorAll('.pestana').forEach(b => b.setAttribute('aria-selected', b.dataset.vista === vista));
-  ver('vistaArchivo', vista === 'archivo'); ver('vistaEditor', vista === 'editor'); ver('vistaAjustes', vista === 'ajustes');
+  ver('vistaArchivo', vista === 'archivo'); ver('vistaEditor', vista === 'editor'); ver('vistaAjustes', vista === 'ajustes'); ver('vistaClientes', vista === 'clientes');
   window.scrollTo(0, 0);
   if (vista === 'editor') setTimeout(ajustarPrevia, 0);
 }
@@ -694,10 +734,15 @@ function pintarArchivo(){
     const k = d.nombre.trim().toLowerCase();
     if (!vistos.has(k)) vistos.set(k, d);
   });
-  CLIENTES = [...vistos.values()];
+  CLIENTES_FACTURAS = [...vistos.values()];
+  pintarPropuestas();
+}
+let CLIENTES = [], CLIENTES_FACTURAS = [], MIS_CLIENTES = [];
+function pintarPropuestas(){
+  const yaEsta = new Set(MIS_CLIENTES.map(c => c.nombre.trim().toLowerCase()));
+  CLIENTES = MIS_CLIENTES.concat(CLIENTES_FACTURAS.filter(c => !yaEsta.has(c.nombre.trim().toLowerCase())));
   $('clientes').innerHTML = CLIENTES.map(c => '<option value="' + escapar(c.nombre) + '">' + escapar(c.nif || '') + '</option>').join('');
 }
-let CLIENTES = [];
 
 $('anioAntes').onclick = () => { anioVisible--; pintarArchivo(); };
 $('anioDespues').onclick = () => { anioVisible++; pintarArchivo(); };
@@ -811,13 +856,15 @@ function abrirEditor(f, duplicar){
   $('fDeNombre').value = d ? d.destinatario.nombre : '';
   $('fDeNif').value = d ? (d.destinatario.nif || '') : '';
   $('fDeDir').value = d ? (d.destinatario.direccion || '') : '';
+  ultimoRelleno = $('fDeNombre').value.trim().toLowerCase();
+  $('fGuardarCliente').checked = true; mirarSiEsCliente();
 
   $('fFecha').value = (editando && d.fecha) ? d.fecha : clave(hoy);
   if (editando){ ponerModoNumero(false); $('fNumero').value = d.numero; }
   else { ponerModoNumero(true); }
 
   LINEAS = d && d.lineas && d.lineas.length ? d.lineas.map(l => ({ ref:l.ref||'', cantidad:l.cantidad, descripcion:l.descripcion||'', pvp:l.pvp, dto:l.dto||'' })) : [lineaVacia()];
-  $('fIva').value = d ? d.iva : AJUSTES.iva;
+  ponerIva('fIva', d ? d.iva : AJUSTES.iva);
   $('fFormaPago').value = d && !duplicar ? (d.forma_pago || '') : (AJUSTES.forma_pago || '');
   pintarSelectorCuentas(d && d.cuenta ? d.cuenta.iban : null);
   pintarEmisor(); pintarLineas(); refrescar();
@@ -853,16 +900,28 @@ $('btnEmisorGuardar').onclick = async function(){
 };
 
 /* --- destinatario: proponer clientes conocidos --- */
-$('fDeNombre').addEventListener('change', () => {
+let ultimoRelleno = '';
+function rellenarCliente(){
   const k = $('fDeNombre').value.trim().toLowerCase();
-  const c = CLIENTES.find(x => x.nombre.trim().toLowerCase() === k);
-  if (c){
-    if (!$('fDeNif').value.trim()) $('fDeNif').value = c.nif || '';
-    if (!$('fDeDir').value.trim()) $('fDeDir').value = c.direccion || '';
-    refrescar();
+  const c = k && CLIENTES.find(x => x.nombre.trim().toLowerCase() === k);
+  if (c && ultimoRelleno !== k){
+    ultimoRelleno = k;
+    $('fDeNombre').value = c.nombre;
+    $('fDeNif').value = c.nif || '';
+    $('fDeDir').value = c.direccion || '';
   }
-});
-['fDeNombre','fDeNif','fDeDir','fFormaPago','fIva','fCuenta'].forEach(id => $(id).addEventListener('input', refrescar));
+  if (!c) ultimoRelleno = '';
+  mirarSiEsCliente();
+  refrescar();
+}
+function mirarSiEsCliente(){
+  const k = $('fDeNombre').value.trim().toLowerCase();
+  $('cajaGuardarCliente').hidden = !k || MIS_CLIENTES.some(x => x.nombre.trim().toLowerCase() === k);
+}
+$('fDeNombre').addEventListener('input', rellenarCliente);
+$('fDeNombre').addEventListener('change', rellenarCliente);
+['fDeNombre','fDeNif','fDeDir','fFormaPago','fCuenta'].forEach(id => $(id).addEventListener('input', refrescar));
+$('fIva').addEventListener('change', refrescar);
 $('fCuenta').addEventListener('change', refrescar);
 
 /* --- número y fecha --- */
@@ -1062,6 +1121,12 @@ $('btnGuardar').onclick = async function(){
     if (editando) r = await api('/api/facturas', 'PUT', { id: editando.id, factura: d });
     else r = await api('/api/facturas', 'POST', { factura: d });
     const f = r.factura;
+    if (!$('cajaGuardarCliente').hidden && $('fGuardarCliente').checked){
+      try{
+        const rc = await api('/api/facturas', 'POST', { accion:'cliente', cliente: d.destinatario });
+        if (rc.cliente){ MIS_CLIENTES.push(rc.cliente); ordenarClientes(); pintarClientes(); }
+      }catch(e){}
+    }
     FACTURAS = FACTURAS.filter(x => x.id !== f.id).concat([f])
       .sort(ordenFacturas);
     recienGuardada = f.id; anioVisible = Number(f.fecha.slice(0,4));
@@ -1085,7 +1150,7 @@ $('btnCancelar').onclick = () => {
 function pintarAjustes(){
   $('aNombre').value = AJUSTES.emisor.nombre || ''; $('aNif').value = AJUSTES.emisor.nif || '';
   $('aDir').value = AJUSTES.emisor.direccion || ''; $('aContacto').value = AJUSTES.contacto || '';
-  $('aFormaPago').value = AJUSTES.forma_pago || ''; $('aIva').value = AJUSTES.iva;
+  $('aFormaPago').value = AJUSTES.forma_pago || ''; ponerIva('aIva', AJUSTES.iva);
   pintarCuentas();
 }
 function pintarCuentas(){
@@ -1128,7 +1193,7 @@ $('btnGuardarAjustes').onclick = async function(){
 };
 $('btnAjustesOsemy').onclick = () => {
   $('aNombre').value = OSEMY.emisor.nombre; $('aNif').value = OSEMY.emisor.nif; $('aDir').value = OSEMY.emisor.direccion;
-  $('aContacto').value = OSEMY.contacto; $('aFormaPago').value = OSEMY.forma_pago; $('aIva').value = OSEMY.iva;
+  $('aContacto').value = OSEMY.contacto; $('aFormaPago').value = OSEMY.forma_pago; ponerIva('aIva', OSEMY.iva);
   mostrar('okAjustes', 'Puestos los datos de OSEMY. Pulsa «Guardar» para quedártelos.');
 };
 
@@ -1171,6 +1236,104 @@ $('btnAnadirCuenta').onclick = async function(){
 };
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('avisoFlotante').hidden = true; });
+
+/* ==================================================================
+   TIPOS DE IVA
+================================================================== */
+const TIPOS_IVA = [21, 10, 4, 0];
+function ponerIva(id, valor){
+  const v = Number(valor);
+  const tipos = TIPOS_IVA.slice();
+  if (isFinite(v) && !tipos.includes(v)) tipos.push(v);   // p. ej. una importada con otro tipo
+  $(id).innerHTML = tipos.map(t => '<option value="' + t + '">' + (t === 0 ? '0% (sin IVA)' : String(t).replace('.', ',') + '%') + '</option>').join('');
+  $(id).value = String(isFinite(v) ? v : 21);
+}
+
+/* ==================================================================
+   CLIENTES
+================================================================== */
+let clienteEditando = null;
+function ordenarClientes(){ MIS_CLIENTES.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity:'base' })); }
+function pintarClientes(){
+  const t = $('buscarCliente').value.trim().toLowerCase();
+  const lista = MIS_CLIENTES.filter(c => !t || (c.nombre + ' ' + c.nif).toLowerCase().includes(t));
+  $('cuentaClientes').textContent = MIS_CLIENTES.length === 1 ? '1 cliente' : MIS_CLIENTES.length + ' clientes';
+  $('listaClientes').innerHTML = lista.length ? lista.map(c =>
+    '<li><div class="datos"><p class="alias">' + escapar(c.nombre) + '</p>' +
+      '<p class="iban">' + escapar([c.nif ? 'NIF ' + c.nif : '', (c.direccion || '').replace(/\n/g, ' · ')].filter(Boolean).join(' · ') || 'Sin NIF ni dirección') + '</p></div>' +
+      '<button class="btn btn--mini" data-facturar="' + c.id + '">Hacerle factura</button>' +
+      '<button class="btn btn--mini" data-editarc="' + c.id + '">Modificar</button>' +
+      '<button class="btn btn--mini btn--peligro" data-borrarc="' + c.id + '">Borrar</button></li>'
+  ).join('') : '<li><p class="iban">' + (MIS_CLIENTES.length ? 'Ningún cliente coincide con lo que buscas.' :
+      'Todavía no hay clientes. Da de alta el primero o pulsa «Traer los de mis facturas».') + '</p></li>';
+  const porId = id => MIS_CLIENTES.find(c => c.id === Number(id));
+  $('listaClientes').querySelectorAll('[data-editarc]').forEach(b => b.onclick = () => editarCliente(porId(b.dataset.editarc)));
+  $('listaClientes').querySelectorAll('[data-facturar]').forEach(b => b.onclick = () => {
+    const c = porId(b.dataset.facturar);
+    abrirEditor(null); irA('editor');
+    $('fDeNombre').value = c.nombre; rellenarCliente();
+  });
+  $('listaClientes').querySelectorAll('[data-borrarc]').forEach(b => b.onclick = async () => {
+    const c = porId(b.dataset.borrarc);
+    if (!confirm('¿Borrar a ' + c.nombre + ' de tus clientes?\n\nLas facturas que ya le has hecho no se tocan.')) return;
+    b.disabled = true;
+    try{
+      await api('/api/facturas?cliente=' + c.id, 'DELETE');
+      MIS_CLIENTES = MIS_CLIENTES.filter(x => x.id !== c.id);
+      if (clienteEditando && clienteEditando.id === c.id) limpiarFormCliente();
+      pintarClientes();
+    }catch(e){ alert(e.message); b.disabled = false; }
+  });
+  pintarPropuestas();
+  if (!$('vistaEditor').hidden) mirarSiEsCliente();
+}
+function limpiarFormCliente(){
+  clienteEditando = null;
+  $('kNombre').value = ''; $('kNif').value = ''; $('kDir').value = '';
+  $('tituloCliente').textContent = 'Nuevo cliente'; $('btnGuardarCliente').textContent = 'Dar de alta';
+  $('btnCancelarCliente').hidden = true; mostrar('errorCliente', '');
+}
+function editarCliente(c){
+  clienteEditando = c;
+  $('kNombre').value = c.nombre; $('kNif').value = c.nif || ''; $('kDir').value = c.direccion || '';
+  $('tituloCliente').textContent = 'Modificar cliente'; $('btnGuardarCliente').textContent = 'Guardar cambios';
+  $('btnCancelarCliente').hidden = false; mostrar('errorCliente', '');
+  window.scrollTo({ top: 0, behavior: 'smooth' }); $('kNombre').focus();
+}
+$('btnCancelarCliente').onclick = limpiarFormCliente;
+$('buscarCliente').addEventListener('input', pintarClientes);
+$('btnGuardarCliente').onclick = async function(){
+  const c = { nombre: $('kNombre').value.trim(), nif: $('kNif').value.trim(), direccion: $('kDir').value.trim() };
+  if (!c.nombre){ mostrar('errorCliente', 'Falta el nombre del cliente.'); return; }
+  this.disabled = true; mostrar('errorCliente', '');
+  try{
+    if (clienteEditando){
+      const r = await api('/api/facturas', 'PUT', { accion:'cliente', id: clienteEditando.id, cliente: c });
+      MIS_CLIENTES = MIS_CLIENTES.map(x => x.id === r.cliente.id ? r.cliente : x);
+      avisar('Cliente modificado.');
+    } else {
+      const r = await api('/api/facturas', 'POST', { accion:'cliente', cliente: c });
+      MIS_CLIENTES.push(r.cliente);
+      avisar(escapar(r.cliente.nombre) + ' dado de alta.');
+    }
+    ordenarClientes(); limpiarFormCliente(); pintarClientes();
+  }catch(e){ mostrar('errorCliente', e.message); }
+  this.disabled = false;
+};
+['kNombre','kNif'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('btnGuardarCliente').click(); }));
+$('btnTraerClientes').onclick = async function(){
+  const yaEsta = new Set(MIS_CLIENTES.map(c => c.nombre.trim().toLowerCase()));
+  const nuevos = CLIENTES_FACTURAS.filter(c => !yaEsta.has(c.nombre.trim().toLowerCase()))
+                   .map(c => ({ nombre: c.nombre, nif: c.nif || '', direccion: c.direccion || '' }));
+  if (!nuevos.length){ avisar('Todos los destinatarios de tus facturas ya están en la lista.'); return; }
+  this.disabled = true;
+  try{
+    const r = await api('/api/facturas', 'POST', { accion:'cliente', clientes: nuevos });
+    MIS_CLIENTES = MIS_CLIENTES.concat(r.clientes); ordenarClientes(); pintarClientes();
+    avisar(r.clientes.length === 1 ? '1 cliente añadido desde tus facturas.' : r.clientes.length + ' clientes añadidos desde tus facturas.');
+  }catch(e){ alert(e.message); }
+  this.disabled = false;
+};
 
 /* ==================================================================
    IMPORTAR facturas ya hechas (PDF)

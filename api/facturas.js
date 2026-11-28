@@ -36,7 +36,18 @@ async function prepararTablas(sql){
   await sql`create table if not exists factura_originales (
     factura_id integer primary key references facturas(id) on delete cascade,
     usuario_id text not null, tamano integer not null, datos bytea not null)`
+  // fichero de clientes: nombre, NIF y dirección para rellenar las facturas solos
+  await sql`create table if not exists factura_clientes (
+    id serial primary key, usuario_id text not null, nombre text not null,
+    nif text not null default '', direccion text not null default '',
+    creado timestamptz not null default now())`
+  await sql`create unique index if not exists factura_clientes_nombre on factura_clientes (usuario_id, lower(nombre))`
   tablasListas = true
+}
+
+function limpiarCliente(c){
+  c = c || {}
+  return { nombre: txt(c.nombre, 150), nif: txt(c.nif, 30).toUpperCase(), direccion: txt(c.direccion, 300) }
 }
 
 /* ---------- limpieza de lo que llega ---------- */
@@ -148,9 +159,11 @@ export default async function handler(req, res){
                exists(select 1 from factura_originales o where o.factura_id = facturas.id) as original
         from facturas where usuario_id = ${uid}
         order by fecha desc, numero desc, id desc`
+      const clientes = await sql`select id, nombre, nif, direccion from factura_clientes
+                                 where usuario_id = ${uid} order by lower(nombre)`
       return res.status(200).json({
         ajustes: a.length ? { ...AJUSTES_INICIALES, ...a[0].datos } : AJUSTES_INICIALES,
-        facturas
+        facturas, clientes
       })
     }
 
@@ -163,6 +176,41 @@ export default async function handler(req, res){
         insert into factura_ajustes (usuario_id, datos) values (${uid}, ${JSON.stringify(datos)}::jsonb)
         on conflict (usuario_id) do update set datos = excluded.datos, actualizado = now()`
       return res.status(200).json({ ajustes: datos })
+    }
+
+    /* --- clientes --- */
+    if ((req.method === 'POST' || req.method === 'PUT') && cuerpo.accion === 'cliente'){
+      const lista = Array.isArray(cuerpo.clientes) ? cuerpo.clientes.slice(0, 500) : [cuerpo.cliente]
+      const hechos = [], repetidos = []
+      for (const bruto of lista){
+        const c = limpiarCliente(bruto)
+        if (!c.nombre){ if (lista.length === 1) return res.status(400).json({ error: 'Falta el nombre del cliente.' }); continue }
+        try {
+          let filas
+          if (req.method === 'PUT'){
+            filas = await sql`update factura_clientes set nombre = ${c.nombre}, nif = ${c.nif}, direccion = ${c.direccion}
+                              where id = ${Number(cuerpo.id)} and usuario_id = ${uid}
+                              returning id, nombre, nif, direccion`
+            if (!filas.length) return res.status(404).json({ error: 'Ese cliente ya no existe.' })
+          } else {
+            filas = await sql`insert into factura_clientes (usuario_id, nombre, nif, direccion)
+                              values (${uid}, ${c.nombre}, ${c.nif}, ${c.direccion})
+                              returning id, nombre, nif, direccion`
+          }
+          hechos.push(filas[0])
+        } catch (e){
+          if (String(e.code) === '23505' || /duplicate key|unique/i.test(e.message)){
+            if (lista.length === 1) return res.status(409).json({ error: 'Ya tienes un cliente que se llama «' + c.nombre + '».' })
+            repetidos.push(c.nombre); continue
+          }
+          throw e
+        }
+      }
+      return res.status(200).json({ cliente: hechos[0] || null, clientes: hechos, repetidos })
+    }
+    if (req.method === 'DELETE' && req.query.cliente){
+      await sql`delete from factura_clientes where id = ${Number(req.query.cliente)} and usuario_id = ${uid}`
+      return res.status(200).json({ ok: true })
     }
 
     if (req.method === 'POST' || req.method === 'PUT'){

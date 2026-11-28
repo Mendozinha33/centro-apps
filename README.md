@@ -83,3 +83,7 @@ Facturas con el modelo de OSEMY y su archivo, con la misma cuenta que Mi calenda
   revisan y corrigen en una tabla; los PDF escaneados se rellenan a mano. El PDF original (si trae una sola factura
   y pesa 3 MB o menos) se guarda en `factura_originales` y es el que se ve y descarga; si se modifica la factura,
   se borra el original y pasa a hacerse con el modelo de la app. Las importadas llevan `datos.importada = true`.
+- Clientes: tabla `factura_clientes` (nombre único por usuario sin distinguir mayúsculas, NIF, dirección). Pestaña
+  «Clientes» para altas, cambios y bajas, y «Traer los de mis facturas». En el editor, al escribir un nombre
+  que coincide con un cliente se rellenan NIF y dirección; si el destinatario no es cliente, se ofrece guardarlo.
+- IVA en desplegable: 21, 10, 4 y 0 % (si una factura importada trae otro tipo, se añade a la lista para esa factura).
