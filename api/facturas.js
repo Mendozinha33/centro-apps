@@ -4,6 +4,8 @@
    así que si mañana cambian los datos por defecto, las facturas ya hechas no cambian. */
 import { bd, faltanAjustes, quienEsVivo } from '../lib/comun.js'
 
+const MAX_ORIGINAL = 3 * 1024 * 1024   // el servidor no admite envíos de más de ~4,5 MB
+
 const AJUSTES_INICIALES = {
   emisor: {
     nombre: 'OSEMY SPORT ARAVACA 2022 S.L',
@@ -30,6 +32,10 @@ async function prepararTablas(sql){
     creado timestamptz not null default now(), actualizado timestamptz not null default now(),
     unique (usuario_id, numero))`
   await sql`create index if not exists facturas_usuario_fecha on facturas (usuario_id, fecha desc)`
+  // el PDF original de las facturas importadas (las hechas con la app no lo necesitan: se rehacen)
+  await sql`create table if not exists factura_originales (
+    factura_id integer primary key references facturas(id) on delete cascade,
+    usuario_id text not null, tamano integer not null, datos bytea not null)`
   tablasListas = true
 }
 
@@ -110,7 +116,8 @@ function limpiarFactura(f){
       forma_pago: txt(f.forma_pago, 100),
       cuenta: limpiarCuenta(f.cuenta),
       contacto: txt(f.contacto, 150),
-      base, cuota_iva: cuota, total: r2(base + cuota)
+      base, cuota_iva: cuota, total: r2(base + cuota),
+      importada: !!f.importada
     }
   }
 }
@@ -125,13 +132,22 @@ export default async function handler(req, res){
   try {
     await prepararTablas(sql)
 
+    if (req.method === 'GET' && req.query.original){
+      const filas = await sql`select encode(datos,'base64') as pdf from factura_originales
+                              where factura_id = ${Number(req.query.original)} and usuario_id = ${uid}`
+      if (!filas.length) return res.status(404).json({ error: 'Esta factura no tiene PDF original guardado.' })
+      res.setHeader('Cache-Control', 'private, no-store')
+      return res.status(200).json({ pdf: filas[0].pdf })
+    }
+
     if (req.method === 'GET'){
       const a = await sql`select datos from factura_ajustes where usuario_id = ${uid}`
       const facturas = await sql`
         select id, numero, to_char(fecha,'YYYY-MM-DD') as fecha, cliente,
-               base::float8 as base, cuota_iva::float8 as cuota_iva, total::float8 as total, datos
+               base::float8 as base, cuota_iva::float8 as cuota_iva, total::float8 as total, datos,
+               exists(select 1 from factura_originales o where o.factura_id = facturas.id) as original
         from facturas where usuario_id = ${uid}
-        order by fecha desc, id desc`
+        order by fecha desc, numero desc, id desc`
       return res.status(200).json({
         ajustes: a.length ? { ...AJUSTES_INICIALES, ...a[0].datos } : AJUSTES_INICIALES,
         facturas
@@ -173,8 +189,21 @@ export default async function handler(req, res){
             returning id, numero, to_char(fecha,'YYYY-MM-DD') as fecha, cliente,
                       base::float8 as base, cuota_iva::float8 as cuota_iva, total::float8 as total, datos`
           if (!filas.length) return res.status(404).json({ error: 'Esa factura ya no existe.' })
+          // si se modifica una importada, su PDF pasa a hacerse con el modelo de la app
+          await sql`delete from factura_originales where factura_id = ${id} and usuario_id = ${uid}`
         }
-        return res.status(200).json({ factura: filas[0] })
+        const f = filas[0]
+        f.original = false
+        if (req.method === 'POST' && cuerpo.original){
+          const bytes = Buffer.from(String(cuerpo.original), 'base64')
+          const esPdf = bytes.length > 4 && bytes.subarray(0, 4).toString() === '%PDF'
+          if (esPdf && bytes.length <= MAX_ORIGINAL){
+            await sql`insert into factura_originales (factura_id, usuario_id, tamano, datos)
+                      values (${f.id}, ${uid}, ${bytes.length}, decode(${bytes.toString('base64')}, 'base64'))`
+            f.original = true
+          }
+        }
+        return res.status(200).json({ factura: f })
       } catch (e){
         if (String(e.code) === '23505' || /duplicate key|unique/i.test(e.message)){
           return res.status(409).json({ error: 'Ya hay otra factura con el número ' + d.numero + '. Pon otro número.' })

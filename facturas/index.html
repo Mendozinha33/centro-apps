@@ -178,6 +178,22 @@
   .cerrar{background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:var(--apagado);padding:2px 6px;}
   .ventana__cuerpo{padding:20px 22px 24px;display:grid;gap:15px;}
 
+  .etiq-imp{font-size:11.5px;background:#EEF1F7;color:#3B4E7A;border-radius:99px;padding:1px 8px;font-weight:600;margin-left:6px;white-space:nowrap;}
+  .ventana--ancha{max-width:1100px;}
+  .soltar{border:2px dashed var(--linea-fuerte);border-radius:8px;padding:26px 18px;text-align:center;background:var(--suave);cursor:pointer;}
+  .soltar.encima{border-color:var(--acento);background:#EEF6F2;}
+  .soltar p{margin:4px 0;color:var(--apagado);font-size:14px;}
+  .soltar b{color:var(--tinta);font-size:15.5px;}
+  .revision{width:100%;border-collapse:collapse;font-size:14px;}
+  .revision th{text-align:left;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--apagado);font-weight:600;padding:8px 6px;border-bottom:1px solid var(--linea);}
+  .revision td{padding:7px 6px;border-bottom:1px solid var(--linea);vertical-align:top;}
+  .revision input[type=text],.revision input[type=date]{font:inherit;font-size:14px;padding:6px 7px;border:1px solid var(--linea-fuerte);border-radius:5px;width:100%;background:#fff;}
+  .revision .archivo-nom{font-size:12px;color:var(--apagado);word-break:break-all;margin-top:3px;}
+  .revision .estado{font-size:12.5px;margin-top:4px;}
+  .revision .estado--mal{color:var(--rojo);} .revision .estado--ojo{color:#8A6520;} .revision .estado--bien{color:var(--acento-hondo);}
+  .revision tr.fuera td{opacity:.55;}
+  .revision .dinero{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .tabla-desliza{overflow-x:auto;}
   .aviso-flotante{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:90;
     background:var(--tinta);color:#fff;border-radius:8px;padding:12px 16px;font-size:14.5px;
     display:flex;gap:14px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.2);max-width:calc(100% - 28px);}
@@ -203,6 +219,10 @@
     .archivo td{padding:0;border:0;}
     .archivo td.acc{grid-column:1 / -1;text-align:left;padding-top:8px;}
     .archivo td.acc .btn{margin:0 4px 4px 0;}
+    .revision thead{display:none;}
+    .revision tr{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--linea);}
+    .revision td{border:0;padding:0;}
+    .revision td.r-cli{grid-column:2 / -1;}
     /* las líneas, más apretadas */
     .lineas tr{grid-template-columns:1fr 1fr 1fr 1fr auto;}
     .lineas td.c-imp{grid-column:1 / -2;text-align:left;}
@@ -257,6 +277,7 @@
         <button class="btn btn--icono" id="anioAntes" aria-label="Año anterior">&lsaquo;</button>
         <button class="btn" id="anioActual">Este año</button>
         <button class="btn btn--icono" id="anioDespues" aria-label="Año siguiente">&rsaquo;</button>
+        <button class="btn" id="btnImportar" title="Sube los PDF de las facturas que ya has hecho este año">Importar facturas ya hechas</button>
         <button class="btn btn--solido" id="btnNueva">+ Nueva factura</button>
       </div>
     </div>
@@ -445,11 +466,46 @@
   </section>
 </div>
 
+<div class="velo" id="veloImportar" hidden>
+  <div class="ventana ventana--ancha" role="dialog" aria-modal="true" aria-labelledby="tituloImportar">
+    <div class="ventana__cab">
+      <h2 id="tituloImportar">Importar facturas ya hechas</h2>
+      <button class="cerrar" id="cerrarImportar" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="ventana__cuerpo">
+      <p style="margin:0;font-size:14.5px;color:var(--apagado)">Sube los PDF de las facturas que ya llevas hechas (uno o varios a la vez, o un PDF con todas).
+        La app lee de cada una el número, la fecha, el destinatario, los conceptos y los importes. Revísalo y pulsa «Importar»:
+        quedan archivadas con su PDF original y la numeración sigue a partir de la más alta.</p>
+      <label class="soltar" id="zonaSoltar">
+        <input type="file" id="ficherosImportar" accept="application/pdf,.pdf" multiple hidden>
+        <b>Elige los PDF de tus facturas</b>
+        <p>o arrástralos aquí</p>
+      </label>
+      <p class="cargando" id="leyendo" hidden style="padding:8px 0"></p>
+      <div id="cajaRevision" hidden>
+        <p class="etiqueta" id="resumenRevision" style="margin-bottom:6px"></p>
+        <div class="tabla-desliza">
+          <table class="revision">
+            <thead><tr><th></th><th>Número</th><th>Fecha</th><th>Destinatario</th><th>NIF</th><th class="dinero">Neto (€)</th><th>IVA %</th><th class="dinero">Total</th></tr></thead>
+            <tbody id="cuerpoRevision"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="error" id="errorImportar" hidden></div>
+      <div class="pie-editor">
+        <button class="btn" id="cancelarImportar" type="button">Cancelar</button>
+        <button class="btn btn--verde" id="btnHacerImportar" type="button" disabled>Importar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="aviso-flotante" id="avisoFlotante" hidden></div>
 
 <script src="/torneos/lib/jspdf.umd.min.js"></script>
 <script src="/excel/lib/fflate.min.js"></script>
 <script src="/facturas/pdf.js"></script>
+<script src="/facturas/importar.js"></script>
 <script>
 /* ==================================================================
    MIS FACTURAS — dentro de Apps Mendoza
@@ -551,7 +607,7 @@ $('btnSalir').addEventListener('click', cerrarSesion);
 async function cargar(){
   const datos = await api('/api/facturas');
   AJUSTES = datos.ajustes;
-  FACTURAS = datos.facturas || [];
+  FACTURAS = (datos.facturas || []).sort(ordenFacturas);
   ver('cargando', false); ver('pantallaEntrada', false); ver('pantallaApp', true);
   pintarArchivo(); pintarAjustes();
 }
@@ -597,7 +653,7 @@ function pintarArchivo(){
   $('listaFacturas').innerHTML = lista.map(f => {
     const d = f.datos || {};
     return '<tr' + (recienGuardada === f.id ? ' class="reciente"' : '') + '>' +
-      '<td class="num">' + escapar(f.numero) + '</td>' +
+      '<td class="num">' + escapar(f.numero) + (d.importada ? '<span class="etiq-imp" title="' + (f.original ? 'Importada; se guarda su PDF original' : 'Importada') + '">Importada</span>' : '') + '</td>' +
       '<td>' + P.fechaCorta(f.fecha) + '</td>' +
       '<td>' + escapar(f.cliente) + (d.destinatario && d.destinatario.nif ? '<div class="nif">NIF ' + escapar(d.destinatario.nif) + '</div>' : '') + '</td>' +
       '<td class="dinero"><b>' + euros(f.total) + '</b></td>' +
@@ -616,8 +672,8 @@ function pintarArchivo(){
   } else sin.hidden = true;
 
   const porId = id => FACTURAS.find(f => f.id === Number(id));
-  document.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => abrirPdf(porId(b.dataset.ver).datos));
-  document.querySelectorAll('[data-bajar]').forEach(b => b.onclick = () => descargarPdf(porId(b.dataset.bajar).datos));
+  document.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verFactura(porId(b.dataset.ver), b));
+  document.querySelectorAll('[data-bajar]').forEach(b => b.onclick = () => bajarFactura(porId(b.dataset.bajar), b));
   document.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => { abrirEditor(porId(b.dataset.editar)); irA('editor'); });
   document.querySelectorAll('[data-duplicar]').forEach(b => b.onclick = () => { abrirEditor(porId(b.dataset.duplicar), true); irA('editor'); });
   document.querySelectorAll('[data-borrar]').forEach(b => b.onclick = async () => {
@@ -652,6 +708,35 @@ $('btnNueva').onclick = () => { abrirEditor(null); irA('editor'); };
 /* ---------- PDF ---------- */
 function crearPdf(d){ return P.dibujar(window.jspdf.jsPDF, d); }
 function descargarPdf(d){ crearPdf(d).save(P.nombreFichero(d)); }
+/* las importadas se ven y descargan con su PDF original */
+async function bytesOriginal(f){
+  const r = await api('/api/facturas?original=' + f.id);
+  const bin = atob(r.pdf), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+async function verFactura(f, boton){
+  if (!f.original) return abrirPdf(f.datos);
+  const w = window.open('', '_blank');
+  if (boton) boton.disabled = true;
+  try{
+    const url = URL.createObjectURL(new Blob([await bytesOriginal(f)], { type:'application/pdf' }));
+    if (w) w.location = url; else bajarUrl(url, P.nombreFichero(f.datos));
+  }catch(e){ if (w) w.close(); alert(e.message); }
+  if (boton) boton.disabled = false;
+}
+async function bajarFactura(f, boton){
+  if (!f.original) return descargarPdf(f.datos);
+  if (boton) boton.disabled = true;
+  try{ bajarUrl(URL.createObjectURL(new Blob([await bytesOriginal(f)], { type:'application/pdf' })), P.nombreFichero(f.datos)); }
+  catch(e){ alert(e.message); }
+  if (boton) boton.disabled = false;
+}
+function bajarUrl(url, nombre){
+  const a = document.createElement('a'); a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
 function abrirPdf(d){
   const url = crearPdf(d).output('bloburl');
   const w = window.open(url, '_blank');
@@ -661,20 +746,20 @@ $('btnZip').onclick = function(){
   const delAnio = FACTURAS.filter(f => f.fecha.slice(0,4) === String(anioVisible)).slice().sort((a,b) => a.numero.localeCompare(b.numero, 'es', { numeric:true }));
   if (!delAnio.length) return;
   const boton = this; boton.disabled = true; boton.textContent = 'Preparando…';
-  setTimeout(() => {
+  setTimeout(async () => {
     try{
       const ficheros = {}, usados = new Set();
       const filas = [['Número','Fecha','Destinatario','NIF','Importe neto','IVA %','IVA','Total'].join(';')];
       const n = v => String(v.toFixed(2)).replace('.', ',');
-      delAnio.forEach(f => {
+      for (const f of delAnio){
         let nombre = P.nombreFichero(f.datos), k = 2;
         while (usados.has(nombre)){ nombre = nombre.replace(/( \(\d+\))?\.pdf$/, ' (' + k++ + ').pdf'); }
         usados.add(nombre);
-        ficheros[nombre] = new Uint8Array(crearPdf(f.datos).output('arraybuffer'));
+        ficheros[nombre] = f.original ? await bytesOriginal(f) : new Uint8Array(crearPdf(f.datos).output('arraybuffer'));
         const d = f.datos;
         filas.push([f.numero, P.fechaCorta(f.fecha), '"' + String(f.cliente).replace(/"/g,'""') + '"', (d.destinatario||{}).nif || '',
                     n(f.base), String(d.iva).replace('.', ','), n(f.cuota_iva), n(f.total)].join(';'));
-      });
+      }
       ficheros['Listado facturas ' + anioVisible + '.csv'] = fflate.strToU8('﻿' + filas.join('\r\n'));
       const zip = fflate.zipSync(ficheros, { level: 6 });
       const a = document.createElement('a');
@@ -686,6 +771,10 @@ $('btnZip').onclick = function(){
     boton.disabled = false; boton.textContent = 'Descargar todas las del año (ZIP)';
   }, 30);
 };
+
+function ordenFacturas(a, b){
+  return b.fecha.localeCompare(a.fecha) || String(b.numero).localeCompare(String(a.numero), 'es', { numeric:true }) || b.id - a.id;
+}
 
 /* ---------- numeración correlativa ---------- */
 function siguienteNumero(anio, salvoId){
@@ -710,6 +799,9 @@ function abrirEditor(f, duplicar){
   $('tituloEditor').textContent = editando ? 'Modificar la factura ' + f.numero : (duplicar ? 'Nueva factura (copia de la ' + f.numero + ')' : 'Nueva factura');
   $('pestanaEditor').textContent = editando ? 'Modificar factura' : 'Nueva factura';
   $('btnGuardar').textContent = editando ? 'Guardar cambios' : 'Guardar y archivar';
+  $('subEditor').textContent = (editando && editando.original)
+    ? 'Es una factura importada: si guardas cambios, su PDF pasará a hacerse con el modelo de la app (el original dejará de guardarse).'
+    : 'Rellena los datos y en la vista previa ves cómo va quedando.';
 
   emisorFactura = d ? d.emisor : copia(AJUSTES.emisor);
   contactoFactura = d ? (d.contacto || '') : (AJUSTES.contacto || '');
@@ -971,14 +1063,14 @@ $('btnGuardar').onclick = async function(){
     else r = await api('/api/facturas', 'POST', { factura: d });
     const f = r.factura;
     FACTURAS = FACTURAS.filter(x => x.id !== f.id).concat([f])
-      .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
+      .sort(ordenFacturas);
     recienGuardada = f.id; anioVisible = Number(f.fecha.slice(0,4));
     const fueEdicion = !!editando;
     editando = null; LINEAS = [];
     pintarArchivo(); irA('archivo');
     avisar('Factura ' + escapar(f.numero) + (fueEdicion ? ' modificada.' : ' archivada.') +
            ' <button class="btn btn--mini" id="bajarRecien">Descargar PDF</button>', 9000);
-    $('bajarRecien').onclick = () => descargarPdf(f.datos);
+    $('bajarRecien').onclick = () => bajarFactura(f);
   }catch(e){ mostrar('errorEditor', e.message); }
   boton.disabled = false;
 };
@@ -1079,6 +1171,185 @@ $('btnAnadirCuenta').onclick = async function(){
 };
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('avisoFlotante').hidden = true; });
+
+/* ==================================================================
+   IMPORTAR facturas ya hechas (PDF)
+================================================================== */
+let IMPORT = [];          // filas a revisar
+let pdfjsListo = null;
+function cargarPdfjs(){
+  if (!pdfjsListo) pdfjsListo = new Promise((ok, mal) => {
+    const sc = document.createElement('script'); sc.src = '/excel/lib/pdf.min.js';
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/excel/lib/pdf.worker.min.js'; ok(); };
+    sc.onerror = () => { pdfjsListo = null; mal(new Error('No se ha podido cargar el lector de PDF.')); };
+    document.head.appendChild(sc);
+  });
+  return pdfjsListo;
+}
+function aBase64(bytes){
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function abrirImportar(){
+  IMPORT = []; $('ficherosImportar').value = '';
+  ver('cajaRevision', false); ver('leyendo', false); mostrar('errorImportar', '');
+  $('btnHacerImportar').disabled = true; $('btnHacerImportar').textContent = 'Importar';
+  $('veloImportar').hidden = false;
+  cargarPdfjs().catch(() => {});
+}
+function cerrarImportar(){ $('veloImportar').hidden = true; }
+$('btnImportar').onclick = abrirImportar;
+$('cerrarImportar').onclick = cerrarImportar;
+$('cancelarImportar').onclick = cerrarImportar;
+const zona = $('zonaSoltar');
+['dragenter','dragover'].forEach(ev => zona.addEventListener(ev, e => { e.preventDefault(); zona.classList.add('encima'); }));
+['dragleave','drop'].forEach(ev => zona.addEventListener(ev, e => { e.preventDefault(); zona.classList.remove('encima'); }));
+zona.addEventListener('drop', e => leerFicheros([...e.dataTransfer.files]));
+$('ficherosImportar').addEventListener('change', e => leerFicheros([...e.target.files]));
+
+async function leerFicheros(ficheros){
+  ficheros = ficheros.filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+  if (!ficheros.length){ mostrar('errorImportar', 'Elige ficheros PDF.'); return; }
+  mostrar('errorImportar', '');
+  try{ await cargarPdfjs(); }catch(e){ mostrar('errorImportar', e.message); return; }
+  for (let k = 0; k < ficheros.length; k++){
+    const fic = ficheros[k];
+    $('leyendo').textContent = 'Leyendo ' + fic.name + ' (' + (k + 1) + ' de ' + ficheros.length + ')…'; ver('leyendo', true);
+    try{
+      const bytes = new Uint8Array(await fic.arrayBuffer());
+      const r = await ImportarFactura.leer(window.pdfjsLib, bytes.slice());
+      if (r.escaneado || !r.facturas.length){
+        IMPORT.push(filaImport(fic.name, null, ['Este PDF es una imagen (escaneado) y no se puede leer: rellena tú los datos.'], null));
+        continue;
+      }
+      // el PDF original solo se guarda si trae una sola factura
+      const original = r.facturas.length === 1 && bytes.length <= 3 * 1024 * 1024 ? bytes : null;
+      r.facturas.forEach(f => {
+        const av = f.avisos.slice();
+        if (r.facturas.length > 1) av.push('Venía en un PDF con ' + r.facturas.length + ' facturas: se guarda con el modelo de la app.');
+        else if (!original) av.push('El PDF pesa más de 3 MB: se guarda con el modelo de la app.');
+        IMPORT.push(filaImport(fic.name, f.datos, av, original));
+      });
+    }catch(e){
+      IMPORT.push(filaImport(fic.name, null, ['No se ha podido abrir este PDF.'], null));
+    }
+  }
+  ver('leyendo', false);
+  repasarImport(); pintarRevision();
+}
+function filaImport(archivo, d, avisos, original){
+  d = d || { numero:'', fecha:'', destinatario:{ nombre:'', nif:'', direccion:'' }, lineas:[], iva: AJUSTES.iva, base: 0 };
+  if (!d.emisor || !d.emisor.nombre) d.emisor = copia(AJUSTES.emisor);
+  return { archivo, d, avisos, original, incluir: true, baseLeida: d.base, estado: '' };
+}
+/* marca las repetidas y las que les falta algo */
+function repasarImport(){
+  const vistos = new Set();
+  IMPORT.forEach(f => {
+    const num = String(f.d.numero || '').trim().toLowerCase();
+    f.estado = ''; f.mal = false;
+    if (!num) { f.estado = 'Falta el número.'; f.mal = true; }
+    else if (FACTURAS.some(x => x.numero.trim().toLowerCase() === num)){ f.estado = 'Ya está archivada: no se importa.'; f.mal = true; f.repetida = true; }
+    else if (vistos.has(num)){ f.estado = 'Número repetido en lo que has subido.'; f.mal = true; f.repetida = true; }
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(f.d.fecha || '')){ f.estado = 'Falta la fecha.'; f.mal = true; }
+    else if (!String(f.d.destinatario.nombre || '').trim()){ f.estado = 'Falta el destinatario.'; f.mal = true; }
+    else if (!(Number(f.d.base) > 0) && !(f.d.lineas || []).length){ f.estado = 'Falta el importe.'; f.mal = true; }
+    if (num) vistos.add(num);
+    if (f.repetida && f.estado.startsWith('Ya está')) f.incluir = false;
+  });
+  const aImportar = IMPORT.filter(f => f.incluir && !f.mal).length;
+  $('btnHacerImportar').disabled = !aImportar;
+  $('btnHacerImportar').textContent = aImportar === 1 ? 'Importar 1 factura' : 'Importar ' + aImportar + ' facturas';
+  $('resumenRevision').textContent = IMPORT.length + (IMPORT.length === 1 ? ' factura leída' : ' facturas leídas') +
+    ' · revisa los datos; puedes corregir cualquiera antes de importar';
+}
+function totalesFila(f){
+  const base = Number(f.d.base) || 0, iva = Number(f.d.iva) || 0;
+  const cuota = r2(base * iva / 100);
+  return { base, iva, cuota, total: r2(base + cuota) };
+}
+function pintarRevision(){
+  ver('cajaRevision', IMPORT.length > 0);
+  $('cuerpoRevision').innerHTML = IMPORT.map((f, i) => {
+    const t = totalesFila(f);
+    const estado = f.estado ? '<div class="estado estado--mal">' + escapar(f.estado) + '</div>'
+      : (f.avisos.length ? '<div class="estado estado--ojo">' + f.avisos.map(escapar).join('<br>') + '</div>'
+      : '<div class="estado estado--bien">Leída correctamente' + (f.original ? ' · se guarda su PDF original' : '') + '</div>');
+    return '<tr data-i="' + i + '"' + (f.incluir && !f.mal ? '' : ' class="fuera"') + '>' +
+      '<td><input type="checkbox" data-k="incluir"' + (f.incluir ? ' checked' : '') + ' aria-label="Importar esta"></td>' +
+      '<td style="min-width:110px"><input type="text" data-k="numero" value="' + escapar(f.d.numero) + '" placeholder="2026/0001"></td>' +
+      '<td style="min-width:140px"><input type="date" data-k="fecha" value="' + escapar(f.d.fecha) + '"></td>' +
+      '<td class="r-cli" style="min-width:200px"><input type="text" data-k="nombre" value="' + escapar(f.d.destinatario.nombre) + '">' +
+        '<div class="archivo-nom">' + escapar(f.archivo) + '</div>' + estado + '</td>' +
+      '<td style="min-width:110px"><input type="text" data-k="nif" value="' + escapar(f.d.destinatario.nif) + '"></td>' +
+      '<td style="min-width:100px"><input type="text" data-k="base" inputmode="decimal" style="text-align:right" value="' + escapar(String(t.base).replace('.', ',')) + '"></td>' +
+      '<td style="min-width:64px"><input type="text" data-k="iva" inputmode="decimal" value="' + escapar(String(t.iva).replace('.', ',')) + '"></td>' +
+      '<td class="dinero" data-tot="' + i + '"><b>' + euros(t.total) + '</b></td>' +
+    '</tr>';
+  }).join('');
+  $('cuerpoRevision').querySelectorAll('[data-k]').forEach(inp => {
+    const ev = inp.type === 'checkbox' ? 'change' : 'input';
+    inp.addEventListener(ev, () => {
+      const f = IMPORT[Number(inp.closest('tr').dataset.i)], k = inp.dataset.k;
+      if (k === 'incluir') f.incluir = inp.checked;
+      else if (k === 'numero') { f.d.numero = inp.value.trim(); }
+      else if (k === 'fecha') f.d.fecha = inp.value;
+      else if (k === 'nombre') f.d.destinatario.nombre = inp.value;
+      else if (k === 'nif') f.d.destinatario.nif = inp.value;
+      else if (k === 'base') f.d.base = aNumero(inp.value);
+      else if (k === 'iva') f.d.iva = aNumero(inp.value);
+      document.querySelector('[data-tot="' + inp.closest('tr').dataset.i + '"]').innerHTML = '<b>' + euros(totalesFila(f).total) + '</b>';
+      repasarImport();
+      // refresca solo el aspecto (sin repintar los campos, para no perder lo que se escribe)
+      document.querySelectorAll('#cuerpoRevision tr').forEach((tr, j) => {
+        const g = IMPORT[j]; tr.className = g.incluir && !g.mal ? '' : 'fuera';
+        const est = tr.querySelector('.estado');
+        if (g.estado){ est.className = 'estado estado--mal'; est.textContent = g.estado; }
+        else if (est.classList.contains('estado--mal')){ est.className = 'estado estado--bien'; est.textContent = 'Lista para importar'; }
+      });
+    });
+  });
+}
+
+$('btnHacerImportar').onclick = async function(){
+  const filas = IMPORT.filter(f => f.incluir && !f.mal);
+  if (!filas.length) return;
+  const boton = this; boton.disabled = true; mostrar('errorImportar', '');
+  let bien = 0; const fallos = [];
+  for (let k = 0; k < filas.length; k++){
+    const f = filas[k];
+    boton.textContent = 'Importando ' + (k + 1) + ' de ' + filas.length + '…';
+    const d = copia(f.d);
+    // si el neto se ha cambiado a mano (o no había conceptos), se guarda como un único concepto
+    const sumaLineas = r2((d.lineas || []).reduce((t, l) => t + r2((l.cantidad || 0) * (l.pvp || 0) * (1 - (l.dto || 0) / 100)), 0));
+    if (!d.lineas || !d.lineas.length || Math.abs(sumaLineas - (Number(d.base) || 0)) > 0.011){
+      const desc = (d.lineas || []).map(l => l.descripcion).filter(Boolean).join('\n') || 'Factura importada';
+      d.lineas = [{ ref:'', descripcion: desc, cantidad: 1, pvp: Number(d.base) || 0, dto: 0 }];
+    }
+    d.importada = true;
+    if (!d.forma_pago) d.forma_pago = AJUSTES.forma_pago || '';
+    if (!d.contacto) d.contacto = AJUSTES.contacto || '';
+    try{
+      const r = await api('/api/facturas', 'POST', { factura: d, original: f.original ? aBase64(f.original) : undefined });
+      FACTURAS.push(r.factura); bien++;
+      f.incluir = false; f.estado = 'Importada.'; f.hecha = true;
+    }catch(e){ fallos.push(d.numero + ': ' + e.message); }
+  }
+  FACTURAS.sort(ordenFacturas);
+  pintarArchivo();
+  if (fallos.length){
+    IMPORT = IMPORT.filter(f => !f.hecha);
+    repasarImport(); pintarRevision();
+    mostrar('errorImportar', 'Se han importado ' + bien + '. No se han podido importar: ' + fallos.join(' · '));
+  } else {
+    cerrarImportar();
+    const anio = anioVisible;
+    avisar(bien === 1 ? '1 factura importada.' : bien + ' facturas importadas. La próxima de ' + anio + ' será la ' + escapar(siguienteNumero(anio)) + '.', 9000);
+  }
+  boton.disabled = false; repasarImport();
+};
+$('veloImportar').addEventListener('click', e => { if (e.target === $('veloImportar')) cerrarImportar(); });
 
 /* ---------- arranque ---------- */
 arrancar();

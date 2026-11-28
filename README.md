@@ -77,3 +77,9 @@ Facturas con el modelo de OSEMY y su archivo, con la misma cuenta que Mi calenda
   modelo; si hay muchos conceptos sigue en más hojas. El PDF no se guarda: se crea al descargarlo.
 - Numeración correlativa por año (`AAAA/NNNN`, siguiendo la más alta archivada de ese año) o a mano.
 - ZIP del año con fflate (`/excel/lib/fflate.min.js`), con un listado `.csv` para la gestoría.
+- Importar facturas ya hechas: `facturas/importar.js` lee el texto de los PDF con pdf.js (`/excel/lib/pdf.min.js`)
+  y saca número, fecha, emisor, destinatario, conceptos, IVA, cuenta y totales (pensado para el modelo de OSEMY y
+  para los PDF que hace la propia app; un PDF con varias facturas se separa por número). Antes de importar se
+  revisan y corrigen en una tabla; los PDF escaneados se rellenan a mano. El PDF original (si trae una sola factura
+  y pesa 3 MB o menos) se guarda en `factura_originales` y es el que se ve y descarga; si se modifica la factura,
+  se borra el original y pasa a hacerse con el modelo de la app. Las importadas llevan `datos.importada = true`.
