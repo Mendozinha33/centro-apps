@@ -131,7 +131,11 @@ function limpiarFactura(f){
       cuenta: limpiarCuenta(f.cuenta),
       contacto: txt(f.contacto, 150),
       base, cuota_iva: cuota, total: r2(base + cuota),
-      importada: !!f.importada
+      importada: !!f.importada,
+      // los abonos (serie AB) guardan a qué factura abonan
+      abono: (f.abono && txt(f.abono.numero, 40))
+        ? { numero: txt(f.abono.numero, 40), fecha: /^\d{4}-\d{2}-\d{2}$/.test(String(f.abono.fecha || '')) ? String(f.abono.fecha) : '' }
+        : null
     }
   }
 }

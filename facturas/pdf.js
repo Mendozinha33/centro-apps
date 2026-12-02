@@ -24,6 +24,9 @@
                   .replace(/\s+/g, ' ').trim().slice(0, 60)
     return num + (cli ? '_' + cli : '') + '.pdf'
   }
+  function textoAbono(a){
+    return 'Abono de la factura ' + a.numero + (a.fecha ? ' de fecha ' + fechaCorta(a.fecha) : '')
+  }
   function textoLegal(emisor){
     const nombre = String(emisor.nombre || '').toUpperCase()
     const dir = String(emisor.direccion || '').split('\n').map(s => s.trim()).filter(Boolean).join(' ').toUpperCase()
@@ -43,7 +46,7 @@
   /* Devuelve el documento jsPDF ya dibujado. */
   function dibujar(jsPDF, d){
     const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
-    doc.setProperties({ title: 'Factura ' + (d.numero || ''), author: (d.emisor || {}).nombre || '' })
+    doc.setProperties({ title: (d.abono ? 'Abono ' : 'Factura ') + (d.numero || ''), author: (d.emisor || {}).nombre || '' })
     const e = d.emisor || {}, c = d.destinatario || {}
     const NEGRO = 0, IZQ = 18, DER = 191
     const COL = [18, 40.5, 62, 123.5, 148, 167, 191]   // REF | CANTIDAD | DESCRIPCIÓN | PVP | DTO | IMPORTE
@@ -77,10 +80,15 @@
     doc.rect(148, yF, 18, alto); doc.rect(166, yF, 25, alto)
     doc.rect(148, yF + alto, 18, alto); doc.rect(166, yF + alto, 25, alto)
     doc.setFontSize(9)
-    doc.text('FACTURA', 136, yF + alto + 1.3, { align: 'center' })
+    doc.text(d.abono ? 'ABONO' : 'FACTURA', 136, yF + alto + 1.3, { align: 'center' })
     doc.text('NUMERO', 149, yF + 3.8); doc.text('FECHA', 149, yF + alto + 3.8)
     doc.text(String(d.numero || ''), 190, yF + 3.8, { align: 'right' })
     doc.text(fechaCorta(d.fecha), 190, yF + alto + 3.8, { align: 'right' })
+    if (d.abono && d.abono.numero){
+      doc.setFontSize(8.5)
+      doc.text(textoAbono(d.abono), 191, yF + alto * 2 + 4.6, { align: 'right' })
+      doc.setFontSize(9)
+    }
 
     /* --- tabla de conceptos --- */
     const ALTO_CAB = 5.2, PIE = 21, LEGAL_ALTO = 48, BAJO_PAG = 285
@@ -192,7 +200,7 @@
     return doc
   }
 
-  const api = { dibujar, euros, numero, fechaCorta, nombreFichero, textoLegal }
+  const api = { dibujar, euros, numero, fechaCorta, nombreFichero, textoLegal, textoAbono }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else raiz.PdfFactura = api
 })(typeof self !== 'undefined' ? self : this)

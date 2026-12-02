@@ -182,6 +182,11 @@
   .casilla input{width:17px;height:17px;accent-color:var(--acento-hondo);}
   .etiq-imp{font-size:11.5px;background:#EEF1F7;color:#3B4E7A;border-radius:99px;padding:1px 8px;font-weight:600;margin-left:6px;white-space:nowrap;}
   .ventana--ancha{max-width:1100px;}
+  .ventana--pregunta{max-width:470px;}
+  .ventana--pregunta p{margin:0;font-size:15px;white-space:pre-line;}
+  .etiq-ab{font-size:11.5px;background:#FBEDEC;color:#8C3A33;border-radius:99px;padding:1px 8px;font-weight:600;margin-left:6px;white-space:nowrap;}
+  .btn--rojo{background:var(--rojo);border-color:var(--rojo);color:#fff;font-weight:500;}
+  .btn--rojo:hover{background:#86302A;border-color:#86302A;color:#fff;}
   .soltar{border:2px dashed var(--linea-fuerte);border-radius:8px;padding:26px 18px;text-align:center;background:var(--suave);cursor:pointer;}
   .soltar.encima{border-color:var(--acento);background:#EEF6F2;}
   .soltar p{margin:4px 0;color:var(--apagado);font-size:14px;}
@@ -546,6 +551,19 @@
   </div>
 </div>
 
+<div class="velo" id="veloPregunta" hidden>
+  <div class="ventana ventana--pregunta" role="alertdialog" aria-modal="true" aria-labelledby="tituloPregunta" aria-describedby="textoPregunta">
+    <div class="ventana__cab"><h2 id="tituloPregunta"></h2></div>
+    <div class="ventana__cuerpo">
+      <p id="textoPregunta"></p>
+      <div class="pie-editor">
+        <button class="btn" id="preguntaNo" type="button">No</button>
+        <button class="btn btn--solido" id="preguntaSi" type="button">Sí</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="aviso-flotante" id="avisoFlotante" hidden></div>
 
 <script src="/torneos/lib/jspdf.umd.min.js"></script>
@@ -601,6 +619,24 @@ function avisar(html, ms){
   const c = $('avisoFlotante'); c.innerHTML = html; c.hidden = false;
   clearTimeout(temporizadorAviso);
   temporizadorAviso = setTimeout(() => { c.hidden = true; }, ms || 6000);
+}
+
+/* ventana propia para preguntar Sí / No (devuelve true o false) */
+function preguntar(titulo, texto, textoSi, peligro){
+  return new Promise(resolver => {
+    $('tituloPregunta').textContent = titulo;
+    $('textoPregunta').textContent = texto || '';
+    const si = $('preguntaSi'), no = $('preguntaNo'), velo = $('veloPregunta');
+    si.textContent = textoSi || 'Sí';
+    si.className = 'btn ' + (peligro ? 'btn--rojo' : 'btn--solido');
+    velo.hidden = false; no.focus();
+    const cerrar = v => { velo.hidden = true; si.onclick = no.onclick = velo.onclick = null; document.removeEventListener('keydown', tecla); resolver(v); };
+    const tecla = e => { if (e.key === 'Escape') cerrar(false); };
+    si.onclick = () => cerrar(true);
+    no.onclick = () => cerrar(false);
+    velo.onclick = e => { if (e.target === velo) cerrar(false); };
+    document.addEventListener('keydown', tecla);
+  });
 }
 
 async function api(ruta, metodo, cuerpo){
@@ -680,7 +716,7 @@ function facturasDelAnio(){
   return FACTURAS.filter(f => f.fecha.slice(0,4) === String(anioVisible)).filter(f => {
     if (!t) return true;
     const d = f.datos || {};
-    const texto = [f.numero, f.cliente, (d.destinatario||{}).nif, ...(d.lineas||[]).map(l => l.descripcion)].join(' ').toLowerCase();
+    const texto = [f.numero, f.cliente, (d.destinatario||{}).nif, (d.abono||{}).numero, ...(d.lineas||[]).map(l => l.descripcion)].join(' ').toLowerCase();
     return texto.includes(t);
   });
 }
@@ -694,14 +730,19 @@ function pintarArchivo(){
   $('rIva').textContent = euros(sumar('cuota_iva'));
   $('rTotal').textContent = euros(sumar('total'));
   const sig = siguienteNumero(anioVisible);
+  const hayAbonos = delAnio.some(f => f.datos && f.datos.abono);
   $('subAnio').textContent = anioVisible === hoy.getFullYear() || delAnio.length
-    ? 'La próxima factura correlativa de ' + anioVisible + ' será la ' + sig + '.' : '';
+    ? 'La próxima factura correlativa de ' + anioVisible + ' será la ' + sig + '.' +
+      (hayAbonos ? ' El próximo abono será el ' + siguienteNumero(anioVisible, null, 'AB') + '.' : '') : '';
   $('btnZip').disabled = !delAnio.length;
 
   $('listaFacturas').innerHTML = lista.map(f => {
     const d = f.datos || {};
+    const abonos = abonosDe(f);
     return '<tr' + (recienGuardada === f.id ? ' class="reciente"' : '') + '>' +
-      '<td class="num">' + escapar(f.numero) + (d.importada ? '<span class="etiq-imp" title="' + (f.original ? 'Importada; se guarda su PDF original' : 'Importada') + '">Importada</span>' : '') + '</td>' +
+      '<td class="num">' + escapar(f.numero) + (d.importada ? '<span class="etiq-imp" title="' + (f.original ? 'Importada; se guarda su PDF original' : 'Importada') + '">Importada</span>' : '') +
+        (d.abono ? '<span class="etiq-ab" title="Abona la factura ' + escapar(d.abono.numero) + '">Abono de ' + escapar(d.abono.numero) + '</span>' : '') +
+        (abonos.length ? '<span class="etiq-ab" title="Abonada con ' + escapar(abonos.map(a => a.numero).join(', ')) + '">Abonada</span>' : '') + '</td>' +
       '<td>' + P.fechaCorta(f.fecha) + '</td>' +
       '<td>' + escapar(f.cliente) + (d.destinatario && d.destinatario.nif ? '<div class="nif">NIF ' + escapar(d.destinatario.nif) + '</div>' : '') + '</td>' +
       '<td class="dinero"><b>' + euros(f.total) + '</b></td>' +
@@ -709,8 +750,10 @@ function pintarArchivo(){
         '<button class="btn btn--mini" data-ver="' + f.id + '">Ver</button>' +
         '<button class="btn btn--mini" data-bajar="' + f.id + '">Descargar PDF</button>' +
         '<button class="btn btn--mini" data-editar="' + f.id + '">Modificar</button>' +
-        '<button class="btn btn--mini" data-duplicar="' + f.id + '" title="Hace una factura nueva con el mismo destinatario y conceptos">Duplicar</button>' +
-        '<button class="btn btn--mini btn--peligro" data-borrar="' + f.id + '">Borrar</button>' +
+        (d.abono ? '' :
+          '<button class="btn btn--mini" data-copiar="' + f.id + '" title="Hace al momento una factura igual con el siguiente número y la fecha de hoy">Copiar</button>' +
+          '<button class="btn btn--mini" data-abonar="' + f.id + '" title="Hace el abono de esta factura (serie AB) con la fecha de hoy">Abonar</button>') +
+        '<button class="btn btn--mini btn--peligro" data-borrar="' + f.id + '">Eliminar</button>' +
       '</td></tr>';
   }).join('');
   const sin = $('sinFacturas');
@@ -723,10 +766,15 @@ function pintarArchivo(){
   document.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verFactura(porId(b.dataset.ver), b));
   document.querySelectorAll('[data-bajar]').forEach(b => b.onclick = () => bajarFactura(porId(b.dataset.bajar), b));
   document.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => { abrirEditor(porId(b.dataset.editar)); irA('editor'); });
-  document.querySelectorAll('[data-duplicar]').forEach(b => b.onclick = () => { abrirEditor(porId(b.dataset.duplicar), true); irA('editor'); });
+  document.querySelectorAll('[data-copiar]').forEach(b => b.onclick = () => copiarFactura(porId(b.dataset.copiar), b));
+  document.querySelectorAll('[data-abonar]').forEach(b => b.onclick = () => abonarFactura(porId(b.dataset.abonar), b));
   document.querySelectorAll('[data-borrar]').forEach(b => b.onclick = async () => {
     const f = porId(b.dataset.borrar);
-    if (!confirm('¿Borrar la factura ' + f.numero + ' de ' + f.cliente + '?\n\nSe quita del archivo para siempre y no se puede deshacer.')) return;
+    const tipo = (f.datos && f.datos.abono) ? 'el abono ' : 'la factura ';
+    const si = await preguntar('¿Eliminar ' + tipo + f.numero + '?',
+      'De ' + f.cliente + ', por ' + euros(f.total) + '.\n\nSe quita del archivo para siempre y no se puede deshacer.',
+      'Sí, eliminar', true);
+    if (!si) return;
     b.disabled = true;
     try{
       await api('/api/facturas?id=' + f.id, 'DELETE');
@@ -829,15 +877,59 @@ function ordenFacturas(a, b){
   return b.fecha.localeCompare(a.fecha) || String(b.numero).localeCompare(String(a.numero), 'es', { numeric:true }) || b.id - a.id;
 }
 
-/* ---------- numeración correlativa ---------- */
-function siguienteNumero(anio, salvoId){
+/* ---------- numeración correlativa ----------
+   Dos series: las facturas (2026/0001) y los abonos (AB2026/0001), cada una con su contador. */
+function siguienteNumero(anio, salvoId, serie){
+  const ab = serie === 'AB';
+  const patron = ab ? /^AB\s*(\d{4})\s*[\/-]\s*(\d+)$/i : /^(\d{4})\s*[\/-]\s*(\d+)$/;
   let max = 0, cifras = 4;
   FACTURAS.forEach(f => {
     if (salvoId && f.id === salvoId) return;
-    const m = /^(\d{4})\s*[\/-]\s*(\d+)$/.exec(String(f.numero).trim());
+    const m = patron.exec(String(f.numero).trim());
     if (m && Number(m[1]) === Number(anio)){ max = Math.max(max, Number(m[2])); cifras = Math.max(cifras, m[2].length); }
   });
-  return anio + '/' + String(max + 1).padStart(cifras, '0');
+  return (ab ? 'AB' : '') + anio + '/' + String(max + 1).padStart(cifras, '0');
+}
+function abonosDe(f){ return FACTURAS.filter(x => x.datos && x.datos.abono && x.datos.abono.numero === f.numero); }
+
+/* ---------- Copiar y Abonar: se hacen al momento, con la fecha de hoy ---------- */
+async function guardarNueva(d, boton, mensaje){
+  if (boton) boton.disabled = true;
+  try{
+    const r = await api('/api/facturas', 'POST', { factura: d });
+    const f = r.factura;
+    FACTURAS = FACTURAS.concat([f]).sort(ordenFacturas);
+    recienGuardada = f.id; anioVisible = Number(f.fecha.slice(0,4));
+    pintarArchivo();
+    avisar(mensaje(f) + ' <button class="btn btn--mini" id="bajarRecien">Descargar PDF</button>' +
+           ' <button class="btn btn--mini" id="editarRecien">Modificar</button>', 10000);
+    $('bajarRecien').onclick = () => bajarFactura(f);
+    $('editarRecien').onclick = () => { $('avisoFlotante').hidden = true; abrirEditor(f); irA('editor'); };
+  }catch(e){ alert(e.message); }
+  if (boton) boton.disabled = false;
+}
+function copiarFactura(f, boton){
+  const d = copia(f.datos);
+  d.fecha = clave(new Date());
+  d.numero = siguienteNumero(Number(d.fecha.slice(0,4)));
+  d.importada = false; d.abono = null;
+  guardarNueva(d, boton, n => 'Copia hecha: factura <b>' + escapar(n.numero) + '</b> con fecha de hoy.');
+}
+async function abonarFactura(f, boton){
+  const previos = abonosDe(f);
+  const si = await preguntar('¿Abonar la factura ' + f.numero + '?',
+    'Se hace un abono por ' + euros(f.total) + ' a ' + f.cliente + ' con la fecha de hoy y el número ' +
+    siguienteNumero(hoy.getFullYear(), null, 'AB') + '.' +
+    (previos.length ? '\n\nOjo: esta factura ya tiene un abono (' + previos.map(a => a.numero).join(', ') + ').' : ''),
+    'Sí, abonar');
+  if (!si) return;
+  const d = copia(f.datos);
+  d.abono = { numero: f.numero, fecha: f.fecha };
+  d.fecha = clave(new Date());
+  d.numero = siguienteNumero(Number(d.fecha.slice(0,4)), null, 'AB');
+  d.importada = false;
+  d.lineas = (d.lineas || []).map(l => Object.assign({}, l, { cantidad: -(Number(l.cantidad) || 0) }));
+  guardarNueva(d, boton, n => 'Abono <b>' + escapar(n.numero) + '</b> hecho (abona la ' + escapar(f.numero) + ').');
 }
 
 /* ==================================================================
@@ -845,11 +937,12 @@ function siguienteNumero(anio, salvoId){
 ================================================================== */
 function lineaVacia(){ return { ref:'', cantidad:1, descripcion:'', pvp:'', dto:'' }; }
 
+function serieEditor(){ return (editando && editando.datos && editando.datos.abono) ? 'AB' : ''; }
 function abrirEditor(f, duplicar){
   mostrar('errorEditor','');
   const d = f ? copia(f.datos) : null;
   editando = (f && !duplicar) ? f : null;
-  $('tituloEditor').textContent = editando ? 'Modificar la factura ' + f.numero : (duplicar ? 'Nueva factura (copia de la ' + f.numero + ')' : 'Nueva factura');
+  $('tituloEditor').textContent = editando ? (serieEditor() ? 'Modificar el abono ' : 'Modificar la factura ') + f.numero : (duplicar ? 'Nueva factura (copia de la ' + f.numero + ')' : 'Nueva factura');
   $('pestanaEditor').textContent = editando ? 'Modificar factura' : 'Nueva factura';
   $('btnGuardar').textContent = editando ? 'Guardar cambios' : 'Guardar y archivar';
   $('subEditor').textContent = (editando && editando.original)
@@ -947,19 +1040,19 @@ function ponerModoNumero(auto){
   $('numAuto').setAttribute('aria-pressed', auto); $('numMano').setAttribute('aria-pressed', !auto);
   $('fNumero').readOnly = auto;
   $('fNumero').style.background = auto ? 'var(--suave)' : '#fff';
-  if (auto) $('fNumero').value = siguienteNumero(anioDeFecha(), editando && editando.id);
+  if (auto) $('fNumero').value = siguienteNumero(anioDeFecha(), editando && editando.id, serieEditor());
   ayudaNumero();
 }
 function anioDeFecha(){ return Number(($('fFecha').value || clave(hoy)).slice(0,4)); }
 function ayudaNumero(){
   $('ayudaNumero').textContent = numeroAuto
-    ? 'Sigue la numeración de las facturas archivadas de ' + anioDeFecha() + '.'
+    ? (serieEditor() ? 'Sigue la numeración de los abonos (AB) de ' : 'Sigue la numeración de las facturas archivadas de ') + anioDeFecha() + '.'
     : 'Escribe el número que quieras (por ejemplo 2026/0016). Las siguientes seguirán a partir de él.';
 }
 $('numAuto').onclick = () => { ponerModoNumero(true); refrescar(); };
 $('numMano').onclick = () => { ponerModoNumero(false); $('fNumero').focus(); $('fNumero').select(); refrescar(); };
 $('fNumero').addEventListener('input', refrescar);
-$('fFecha').addEventListener('change', () => { if (numeroAuto) $('fNumero').value = siguienteNumero(anioDeFecha(), editando && editando.id); ayudaNumero(); refrescar(); });
+$('fFecha').addEventListener('change', () => { if (numeroAuto) $('fNumero').value = siguienteNumero(anioDeFecha(), editando && editando.id, serieEditor()); ayudaNumero(); refrescar(); });
 $('btnHoy').onclick = () => { $('fFecha').value = clave(hoy); $('fFecha').dispatchEvent(new Event('change')); };
 
 /* --- líneas --- */
@@ -1033,7 +1126,8 @@ function facturaEnPantalla(){
     destinatario: { nombre: $('fDeNombre').value.trim(), nif: $('fDeNif').value.trim(), direccion: $('fDeDir').value.trim() },
     nota_iva: iva === 0 ? $('fNotaIva').value.trim() : '',
     lineas, iva, forma_pago: $('fFormaPago').value.trim(), cuenta: cuentaElegida(), contacto: contactoFactura.trim(),
-    base, cuota_iva: cuota, total: r2(base + cuota)
+    base, cuota_iva: cuota, total: r2(base + cuota),
+    abono: (editando && editando.datos && editando.datos.abono) || null
   };
 }
 
@@ -1060,7 +1154,8 @@ function pintarPrevia(d){
   h += t(124, 36, [c.direccion, c.nif ? 'NIF:  ' + c.nif : ''].filter(Boolean).join('\n'), 'line-height:5.2mm;width:66mm');
   // recuadro factura
   const yF = 57;
-  h += '<div style="left:124mm;top:' + mm(yF) + ';width:24mm;height:10.6mm;background:#A9D08E;border:.2mm solid #000;box-sizing:border-box;display:grid;place-items:center;font-size:9pt">FACTURA</div>';
+  h += '<div style="left:124mm;top:' + mm(yF) + ';width:24mm;height:10.6mm;background:#A9D08E;border:.2mm solid #000;box-sizing:border-box;display:grid;place-items:center;font-size:9pt">' + (d.abono ? 'ABONO' : 'FACTURA') + '</div>';
+  if (d.abono && d.abono.numero) h += t(124, yF + 11.6, P.textoAbono(d.abono), 'font-size:8.5pt;width:67mm;text-align:right');
   h += '<div style="left:148mm;top:' + mm(yF) + ';width:43mm;height:10.6mm;border:.2mm solid #000;box-sizing:border-box"></div>';
   h += '<div style="left:148mm;top:' + mm(yF + 5.3) + ';width:43mm;border-top:.2mm solid #000"></div>';
   h += '<div style="left:166mm;top:' + mm(yF) + ';height:10.6mm;border-left:.2mm solid #000"></div>';
