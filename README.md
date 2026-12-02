@@ -66,7 +66,7 @@ contraseña nueva o las da de baja. Cualquiera puede cambiar su propia contrase�
 - `api/acceso.js`: acciones `usuarios`, `alta`, `baja` y `nuevaClave` (solo el titular).
 - El Archivo de nóminas tiene su propio acceso y no cambia.
 
-## Mis facturas (`/facturas`)
+## Facturas Osemy (`/facturas`)
 
 Facturas con el modelo de OSEMY y su archivo, con la misma cuenta que Mi calendario.
 

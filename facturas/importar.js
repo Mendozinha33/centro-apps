@@ -1,4 +1,4 @@
-/* Mis facturas: lee el PDF de una factura ya hecha (con el modelo de OSEMY o con esta app)
+/* Facturas Osemy: lee el PDF de una factura ya hecha (con el modelo de OSEMY o con esta app)
    y saca número, fecha, emisor, destinatario, conceptos, IVA, cuenta y totales.
    Usa pdf.js (el mismo que Mis Excel: /excel/lib/pdf.min.js). Todo ocurre en el navegador.
    Si un PDF trae varias facturas, devuelve una por cada número de factura que encuentra. */

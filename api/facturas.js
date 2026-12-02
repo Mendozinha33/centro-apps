@@ -1,4 +1,4 @@
-/* Mis facturas: hacer facturas con el modelo de OSEMY y dejarlas archivadas.
+/* Facturas Osemy: hacer facturas con el modelo de OSEMY y dejarlas archivadas.
    Misma cuenta que el calendario. Las tablas se crean solas la primera vez.
    Cada factura guarda una copia completa de sus datos (emisor, destinatario, líneas, cuenta),
    así que si mañana cambian los datos por defecto, las facturas ya hechas no cambian. */

@@ -1,4 +1,4 @@
-/* Mis facturas: dibuja la factura en PDF con el mismo aspecto que el modelo de OSEMY.
+/* Facturas Osemy: dibuja la factura en PDF con el mismo aspecto que el modelo de OSEMY.
    Usa jsPDF (el mismo fichero que ya sirve Mis torneos: /torneos/lib/jspdf.umd.min.js).
    Medidas en milímetros sobre un A4. */
 (function(raiz){
