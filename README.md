@@ -90,3 +90,15 @@ Facturas con el modelo de OSEMY y su archivo, con la misma cuenta que Mi calenda
 - Facturas al 0%: llevan una frase de exención (`datos.nota_iva`) encima del pie, en el PDF y en la vista previa.
   Por defecto es la de `ajustes.texto_exencion` (artículo 20 de la Ley 37/1992), editable en «Datos del emisor»
   y en cada factura. Al importar, esa frase se reconoce y no se mezcla con los conceptos.
+- Enviar (diciembre 2026): botón «Enviar» en cada factura, con dos vías.
+  - Por correo: sale desde la cuenta de Gmail del club (por defecto `aravacaclubdefutbol@gmail.com`) con nodemailer por
+    SMTP (smtp.gmail.com:465) y el PDF adjunto (el que se ve en la app, o el original si es importada). Necesita una
+    contraseña de aplicación de Google, que se pone en «Datos del emisor y cuentas» → «Envío de facturas por correo»; se
+    guarda cifrada (AES-256-GCM con una llave sacada de `CLAVE_FIRMA`) en la tabla `factura_correo` y nunca vuelve al
+    navegador. Solo el titular la puede cambiar. Si no está en la app, se usan `GMAIL_USUARIO` y `GMAIL_CLAVE_APP` del
+    servidor, si existen. Hay botón de «Enviar correo de prueba». Lo enviado queda en «Enviados» de esa cuenta de Gmail.
+  - Por WhatsApp: en el móvil abre el menú de compartir con el PDF adjunto; en el ordenador descarga el PDF y abre
+    `wa.me/<número>` con el mensaje escrito, para arrastrar el PDF al chat.
+  - Cada envío se apunta en `factura_envios` (y la factura sale como «Enviada», con el detalle al pasar el ratón).
+  - Clientes: nuevas columnas `correo` y `telefono` en `factura_clientes` (se añaden solas); se rellenan solas al enviar
+    y se ofrece guardarlas en la ficha.

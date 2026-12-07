@@ -3,6 +3,8 @@
    Cada factura guarda una copia completa de sus datos (emisor, destinatario, líneas, cuenta),
    así que si mañana cambian los datos por defecto, las facturas ya hechas no cambian. */
 import { bd, faltanAjustes, quienEsVivo } from '../lib/comun.js'
+import nodemailer from 'nodemailer'
+import crypto from 'node:crypto'
 
 const MAX_ORIGINAL = 3 * 1024 * 1024   // el servidor no admite envíos de más de ~4,5 MB
 
@@ -43,12 +45,75 @@ async function prepararTablas(sql){
     nif text not null default '', direccion text not null default '',
     creado timestamptz not null default now())`
   await sql`create unique index if not exists factura_clientes_nombre on factura_clientes (usuario_id, lower(nombre))`
+  // correo y teléfono del cliente, para mandarle las facturas
+  await sql`alter table factura_clientes add column if not exists correo text not null default ''`
+  await sql`alter table factura_clientes add column if not exists telefono text not null default ''`
+  // la cuenta de Gmail desde la que salen las facturas (la contraseña de aplicación va cifrada)
+  await sql`create table if not exists factura_correo (
+    usuario_id text primary key, direccion text not null, nombre text not null default '',
+    clave text not null default '', actualizado timestamptz not null default now())`
+  // a quién y cuándo se ha mandado cada factura
+  await sql`create table if not exists factura_envios (
+    id serial primary key, factura_id integer not null references facturas(id) on delete cascade,
+    usuario_id text not null, via text not null, destino text not null default '',
+    fecha timestamptz not null default now())`
+  await sql`create index if not exists factura_envios_factura on factura_envios (factura_id)`
   tablasListas = true
 }
 
 function limpiarCliente(c){
   c = c || {}
-  return { nombre: txt(c.nombre, 150), nif: txt(c.nif, 30).toUpperCase(), direccion: txt(c.direccion, 300) }
+  return { nombre: txt(c.nombre, 150), nif: txt(c.nif, 30).toUpperCase(), direccion: txt(c.direccion, 300),
+           correo: txt(c.correo, 300).toLowerCase(), telefono: txt(c.telefono, 40) }
+}
+
+/* ---------- envío por correo (Gmail) ---------- */
+const CORREO_DEFECTO = 'aravacaclubdefutbol@gmail.com'
+const correoValido = c => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(c)
+function listaCorreos(v){
+  return String(v || '').split(/[,;\s]+/).map(c => c.trim().toLowerCase()).filter(Boolean)
+}
+// la contraseña de aplicación de Google se guarda cifrada con la clave del servidor
+function llaveCorreo(){ return crypto.createHash('sha256').update(String(process.env.CLAVE_FIRMA) + '|correo-facturas').digest() }
+function cifrar(texto){
+  const iv = crypto.randomBytes(12)
+  const c = crypto.createCipheriv('aes-256-gcm', llaveCorreo(), iv)
+  const datos = Buffer.concat([c.update(texto, 'utf8'), c.final()])
+  return [iv, c.getAuthTag(), datos].map(b => b.toString('base64')).join('.')
+}
+function descifrar(guardado){
+  try {
+    const [iv, etiqueta, datos] = String(guardado).split('.').map(t => Buffer.from(t, 'base64'))
+    const d = crypto.createDecipheriv('aes-256-gcm', llaveCorreo(), iv)
+    d.setAuthTag(etiqueta)
+    return Buffer.concat([d.update(datos), d.final()]).toString('utf8')
+  } catch { return '' }
+}
+async function cuentaCorreo(sql, uid){
+  const f = await sql`select direccion, nombre, clave from factura_correo where usuario_id = ${uid}`
+  if (f.length) return { direccion: f[0].direccion, nombre: f[0].nombre, clave: f[0].clave ? descifrar(f[0].clave) : '' }
+  // si no se ha puesto en la app, puede venir de los ajustes del servidor
+  return { direccion: process.env.GMAIL_USUARIO || CORREO_DEFECTO, nombre: '', clave: process.env.GMAIL_CLAVE_APP || '' }
+}
+async function mandarCorreo(cuenta, mensaje){
+  const transporte = nodemailer.createTransport({
+    host: 'smtp.gmail.com', port: 465, secure: true,
+    auth: { user: cuenta.direccion, pass: cuenta.clave.replace(/\s+/g, '') },
+    connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 15000
+  })
+  return transporte.sendMail({
+    from: { name: cuenta.nombre || cuenta.direccion, address: cuenta.direccion },
+    ...mensaje
+  })
+}
+function explicarFalloCorreo(e){
+  const t = String((e && (e.code + ' ' + e.message + ' ' + (e.response || ''))) || '')
+  if (/EAUTH|535|534|Username and Password not accepted|Application-specific password/i.test(t))
+    return 'Google no ha aceptado la contraseña de aplicación. Revisa en «Datos del emisor y cuentas» que el correo y la contraseña de aplicación son los buenos.'
+  if (/ETIMEDOUT|ECONNECTION|ESOCKET|ENOTFOUND|EDNS/i.test(t)) return 'No se ha podido conectar con Gmail. Inténtalo de nuevo en un momento.'
+  if (/550|553|recipient|address/i.test(t)) return 'Gmail no acepta alguna de las direcciones de destino. Revisa que estén bien escritas.'
+  if (/limit|quota|454|421/i.test(t)) return 'Gmail ha frenado los envíos por ahora (demasiados seguidos). Prueba más tarde.'
+  return 'No se ha podido enviar el correo.'
 }
 
 /* ---------- limpieza de lo que llega ---------- */
@@ -166,11 +231,16 @@ export default async function handler(req, res){
                exists(select 1 from factura_originales o where o.factura_id = facturas.id) as original
         from facturas where usuario_id = ${uid}
         order by fecha desc, numero desc, id desc`
-      const clientes = await sql`select id, nombre, nif, direccion from factura_clientes
+      const clientes = await sql`select id, nombre, nif, direccion, correo, telefono from factura_clientes
                                  where usuario_id = ${uid} order by lower(nombre)`
+      const envios = await sql`select factura_id, via, destino, fecha from factura_envios
+                               where usuario_id = ${uid} order by fecha desc limit 5000`
+      const cuenta = await cuentaCorreo(sql, uid)
       return res.status(200).json({
         ajustes: a.length ? { ...AJUSTES_INICIALES, ...a[0].datos } : AJUSTES_INICIALES,
-        facturas, clientes
+        facturas, clientes, envios,
+        // la contraseña nunca sale del servidor: solo se dice si está puesta
+        correo: { direccion: cuenta.direccion, nombre: cuenta.nombre, lista: !!cuenta.clave, puedeCambiar: yo.titular !== false }
       })
     }
 
@@ -185,6 +255,77 @@ export default async function handler(req, res){
       return res.status(200).json({ ajustes: datos })
     }
 
+    /* --- cuenta de Gmail desde la que se mandan las facturas --- */
+    if (req.method === 'PUT' && cuerpo.accion === 'correo'){
+      if (yo.titular === false) return res.status(403).json({ error: 'La cuenta de correo solo la puede cambiar el titular.' })
+      const direccion = txt(cuerpo.direccion, 200).toLowerCase()
+      if (!correoValido(direccion)) return res.status(400).json({ error: 'El correo desde el que se envía no está bien escrito.' })
+      const nombre = txt(cuerpo.nombre, 120)
+      const nueva = txt(cuerpo.clave, 100).replace(/\s+/g, '')
+      if (nueva && !/^[a-zA-Z]{16}$/.test(nueva))
+        return res.status(400).json({ error: 'La contraseña de aplicación de Google son 16 letras (salen en 4 grupos de 4). Cópiala tal cual te la da Google.' })
+      const antes = await sql`select clave from factura_correo where usuario_id = ${uid}`
+      const clave = nueva ? cifrar(nueva) : (antes.length ? antes[0].clave : '')
+      await sql`insert into factura_correo (usuario_id, direccion, nombre, clave) values (${uid}, ${direccion}, ${nombre}, ${clave})
+                on conflict (usuario_id) do update set direccion = excluded.direccion, nombre = excluded.nombre,
+                clave = excluded.clave, actualizado = now()`
+      return res.status(200).json({ correo: { direccion, nombre, lista: !!clave, puedeCambiar: true } })
+    }
+
+    if (req.method === 'POST' && cuerpo.accion === 'probarCorreo'){
+      const cuenta = await cuentaCorreo(sql, uid)
+      if (!cuenta.clave) return res.status(400).json({ error: 'Falta poner la contraseña de aplicación de Google.' })
+      try {
+        await mandarCorreo(cuenta, { to: cuenta.direccion, subject: 'Prueba de envío de Facturas Osemy',
+          text: 'Si te llega este correo, la app ya puede enviar facturas desde ' + cuenta.direccion + '.' })
+      } catch (e){
+        console.error('facturas correo prueba:', e.code || '', e.responseCode || '')
+        return res.status(400).json({ error: explicarFalloCorreo(e) })
+      }
+      return res.status(200).json({ ok: true })
+    }
+
+    if (req.method === 'POST' && cuerpo.accion === 'enviarCorreo'){
+      const id = Number(cuerpo.id)
+      const fac = await sql`select id, numero from facturas where id = ${id} and usuario_id = ${uid}`
+      if (!fac.length) return res.status(404).json({ error: 'Esa factura ya no existe.' })
+      const para = listaCorreos(cuerpo.para), copia = listaCorreos(cuerpo.copia)
+      if (!para.length) return res.status(400).json({ error: 'Pon el correo de a quién se la mandas.' })
+      if (para.length + copia.length > 10) return res.status(400).json({ error: 'Como mucho 10 direcciones por envío.' })
+      const mal = para.concat(copia).find(c => !correoValido(c))
+      if (mal) return res.status(400).json({ error: 'Este correo no está bien escrito: ' + mal })
+      const pdf = Buffer.from(String(cuerpo.pdf || ''), 'base64')
+      if (pdf.length < 5 || pdf.subarray(0, 4).toString() !== '%PDF') return res.status(400).json({ error: 'No ha llegado bien el PDF de la factura.' })
+      const nombreFichero = (txt(cuerpo.nombreFichero, 150).replace(/[\\/:*?"<>|]+/g, ' ') || 'Factura').replace(/(\.pdf)?$/i, '.pdf')
+      const cuenta = await cuentaCorreo(sql, uid)
+      if (!cuenta.clave) return res.status(400).json({ error: 'Todavía no está puesta la contraseña de aplicación de Google de ' + cuenta.direccion + '. Ponla en «Datos del emisor y cuentas».' })
+      try {
+        await mandarCorreo(cuenta, {
+          to: para, cc: copia.length ? copia : undefined,
+          subject: txt(cuerpo.asunto, 200) || ('Factura ' + fac[0].numero),
+          text: txt(cuerpo.mensaje, 5000),
+          attachments: [{ filename: nombreFichero, content: pdf, contentType: 'application/pdf' }]
+        })
+      } catch (e){
+        console.error('facturas correo:', e.code || '', e.responseCode || '')
+        return res.status(400).json({ error: explicarFalloCorreo(e) })
+      }
+      const destino = para.concat(copia).join(', ')
+      const f = await sql`insert into factura_envios (factura_id, usuario_id, via, destino)
+                          values (${id}, ${uid}, 'correo', ${destino}) returning factura_id, via, destino, fecha`
+      return res.status(200).json({ envio: f[0] })
+    }
+
+    // los envíos por WhatsApp salen desde el móvil o el ordenador; aquí solo se apuntan
+    if (req.method === 'POST' && cuerpo.accion === 'apuntarEnvio'){
+      const id = Number(cuerpo.id)
+      const fac = await sql`select id from facturas where id = ${id} and usuario_id = ${uid}`
+      if (!fac.length) return res.status(404).json({ error: 'Esa factura ya no existe.' })
+      const f = await sql`insert into factura_envios (factura_id, usuario_id, via, destino)
+                          values (${id}, ${uid}, 'whatsapp', ${txt(cuerpo.destino, 100)}) returning factura_id, via, destino, fecha`
+      return res.status(200).json({ envio: f[0] })
+    }
+
     /* --- clientes --- */
     if ((req.method === 'POST' || req.method === 'PUT') && cuerpo.accion === 'cliente'){
       const lista = Array.isArray(cuerpo.clientes) ? cuerpo.clientes.slice(0, 500) : [cuerpo.cliente]
@@ -195,14 +336,15 @@ export default async function handler(req, res){
         try {
           let filas
           if (req.method === 'PUT'){
-            filas = await sql`update factura_clientes set nombre = ${c.nombre}, nif = ${c.nif}, direccion = ${c.direccion}
+            filas = await sql`update factura_clientes set nombre = ${c.nombre}, nif = ${c.nif}, direccion = ${c.direccion},
+                                     correo = ${c.correo}, telefono = ${c.telefono}
                               where id = ${Number(cuerpo.id)} and usuario_id = ${uid}
-                              returning id, nombre, nif, direccion`
+                              returning id, nombre, nif, direccion, correo, telefono`
             if (!filas.length) return res.status(404).json({ error: 'Ese cliente ya no existe.' })
           } else {
-            filas = await sql`insert into factura_clientes (usuario_id, nombre, nif, direccion)
-                              values (${uid}, ${c.nombre}, ${c.nif}, ${c.direccion})
-                              returning id, nombre, nif, direccion`
+            filas = await sql`insert into factura_clientes (usuario_id, nombre, nif, direccion, correo, telefono)
+                              values (${uid}, ${c.nombre}, ${c.nif}, ${c.direccion}, ${c.correo}, ${c.telefono})
+                              returning id, nombre, nif, direccion, correo, telefono`
           }
           hechos.push(filas[0])
         } catch (e){
