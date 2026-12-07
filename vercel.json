@@ -3,9 +3,25 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "X-Frame-Options", "value": "DENY" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/facturas-aravaca",
+      "destination": "/facturas/index.html"
+    },
+    {
+      "source": "/facturas-aravaca/",
+      "destination": "/facturas/index.html"
     }
   ]
 }

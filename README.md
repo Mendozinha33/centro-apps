@@ -102,3 +102,17 @@ Facturas con el modelo de OSEMY y su archivo, con la misma cuenta que Mi calenda
   - Cada envío se apunta en `factura_envios` (y la factura sale como «Enviada», con el detalle al pasar el ratón).
   - Clientes: nuevas columnas `correo` y `telefono` en `factura_clientes` (se añaden solas); se rellenan solas al enviar
     y se ofrece guardarlas en la ficha.
+
+## Facturas Aravaca (`/facturas-aravaca`)
+
+La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/facturas.js`), para las facturas de ARAVACA C.F.
+
+- `vercel.json` reescribe `/facturas-aravaca` a `/facturas/index.html`; la página mira la dirección y pone el nombre,
+  los datos del emisor por defecto (ARAVACA C.F., G81529984, Calle Fuente del Rey 33, 28023 Madrid) y añade `?app=aravaca`
+  a las llamadas a `/api/facturas`.
+- En el servidor, `?app=aravaca` guarda todo en las mismas tablas con `usuario_id` = id del titular + `:aravaca`, así que
+  facturas, numeración, clientes, cuentas, ajustes y envíos van totalmente aparte de los de OSEMY.
+- La cuenta de Gmail para enviar: si Aravaca no tiene una propia, usa la de Facturas Osemy (la contraseña de aplicación
+  se pone una sola vez).
+- Cualquier cambio en `facturas/` vale para las dos apps.
+

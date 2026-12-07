@@ -22,6 +22,21 @@ const AJUSTES_INICIALES = {
   cuenta_defecto: 0
 }
 
+/* La misma app sirve para varias empresas, cada una con sus facturas, clientes y ajustes aparte:
+   - Facturas Osemy (/facturas): la de siempre.
+   - Facturas Aravaca (/facturas-aravaca): llega con ?app=aravaca y guarda sus datos con la marca «:aravaca». */
+const EMPRESAS = {
+  osemy: { sufijo: '', ajustes: AJUSTES_INICIALES },
+  aravaca: {
+    sufijo: ':aravaca',
+    ajustes: {
+      ...AJUSTES_INICIALES,
+      emisor: { nombre: 'ARAVACA C.F.', nif: 'G81529984', direccion: 'Calle Fuente del Rey 33\n28023 Madrid' },
+      contacto: '', cuentas: [], cuenta_defecto: 0
+    }
+  }
+}
+
 let tablasListas = false
 async function prepararTablas(sql){
   if (tablasListas) return
@@ -89,8 +104,10 @@ function descifrar(guardado){
     return Buffer.concat([d.update(datos), d.final()]).toString('utf8')
   } catch { return '' }
 }
-async function cuentaCorreo(sql, uid){
-  const f = await sql`select direccion, nombre, clave from factura_correo where usuario_id = ${uid}`
+async function cuentaCorreo(sql, uid, uidBase){
+  let f = await sql`select direccion, nombre, clave from factura_correo where usuario_id = ${uid}`
+  // si esta empresa no tiene cuenta propia, usa la de la otra app (la contraseña de Google se pone una sola vez)
+  if (!f.length && uidBase && uidBase !== uid) f = await sql`select direccion, nombre, clave from factura_correo where usuario_id = ${uidBase}`
   if (f.length) return { direccion: f[0].direccion, nombre: f[0].nombre, clave: f[0].clave ? descifrar(f[0].clave) : '' }
   // si no se ha puesto en la app, puede venir de los ajustes del servidor
   return { direccion: process.env.GMAIL_USUARIO || CORREO_DEFECTO, nombre: '', clave: process.env.GMAIL_CLAVE_APP || '' }
@@ -210,7 +227,10 @@ export default async function handler(req, res){
   const yo = await quienEsVivo(req)
   if (!yo) return res.status(401).json({ error: 'Vuelve a entrar.' })
   const sql = bd()
-  const uid = String(yo.id)
+  const empresa = EMPRESAS[String(req.query.app || 'osemy')] || EMPRESAS.osemy
+  const uidBase = String(yo.id)
+  const uid = uidBase + empresa.sufijo
+  const INICIALES = empresa.ajustes
 
   try {
     await prepararTablas(sql)
@@ -235,9 +255,9 @@ export default async function handler(req, res){
                                  where usuario_id = ${uid} order by lower(nombre)`
       const envios = await sql`select factura_id, via, destino, fecha from factura_envios
                                where usuario_id = ${uid} order by fecha desc limit 5000`
-      const cuenta = await cuentaCorreo(sql, uid)
+      const cuenta = await cuentaCorreo(sql, uid, uidBase)
       return res.status(200).json({
-        ajustes: a.length ? { ...AJUSTES_INICIALES, ...a[0].datos } : AJUSTES_INICIALES,
+        ajustes: a.length ? { ...INICIALES, ...a[0].datos } : INICIALES,
         facturas, clientes, envios,
         // la contraseña nunca sale del servidor: solo se dice si está puesta
         correo: { direccion: cuenta.direccion, nombre: cuenta.nombre, lista: !!cuenta.clave, puedeCambiar: yo.titular !== false }
@@ -265,7 +285,11 @@ export default async function handler(req, res){
       if (nueva && !/^[a-zA-Z]{16}$/.test(nueva))
         return res.status(400).json({ error: 'La contraseña de aplicación de Google son 16 letras (salen en 4 grupos de 4). Cópiala tal cual te la da Google.' })
       const antes = await sql`select clave from factura_correo where usuario_id = ${uid}`
-      const clave = nueva ? cifrar(nueva) : (antes.length ? antes[0].clave : '')
+      let clave = nueva ? cifrar(nueva) : (antes.length ? antes[0].clave : '')
+      if (!clave && uid !== uidBase){   // la que ya está puesta en la otra app
+        const otra = await sql`select clave from factura_correo where usuario_id = ${uidBase}`
+        if (otra.length) clave = otra[0].clave
+      }
       await sql`insert into factura_correo (usuario_id, direccion, nombre, clave) values (${uid}, ${direccion}, ${nombre}, ${clave})
                 on conflict (usuario_id) do update set direccion = excluded.direccion, nombre = excluded.nombre,
                 clave = excluded.clave, actualizado = now()`
@@ -273,10 +297,10 @@ export default async function handler(req, res){
     }
 
     if (req.method === 'POST' && cuerpo.accion === 'probarCorreo'){
-      const cuenta = await cuentaCorreo(sql, uid)
+      const cuenta = await cuentaCorreo(sql, uid, uidBase)
       if (!cuenta.clave) return res.status(400).json({ error: 'Falta poner la contraseña de aplicación de Google.' })
       try {
-        await mandarCorreo(cuenta, { to: cuenta.direccion, subject: 'Prueba de envío de Facturas Osemy',
+        await mandarCorreo(cuenta, { to: cuenta.direccion, subject: 'Prueba de envío de facturas',
           text: 'Si te llega este correo, la app ya puede enviar facturas desde ' + cuenta.direccion + '.' })
       } catch (e){
         console.error('facturas correo prueba:', e.code || '', e.responseCode || '')
@@ -297,7 +321,7 @@ export default async function handler(req, res){
       const pdf = Buffer.from(String(cuerpo.pdf || ''), 'base64')
       if (pdf.length < 5 || pdf.subarray(0, 4).toString() !== '%PDF') return res.status(400).json({ error: 'No ha llegado bien el PDF de la factura.' })
       const nombreFichero = (txt(cuerpo.nombreFichero, 150).replace(/[\\/:*?"<>|]+/g, ' ') || 'Factura').replace(/(\.pdf)?$/i, '.pdf')
-      const cuenta = await cuentaCorreo(sql, uid)
+      const cuenta = await cuentaCorreo(sql, uid, uidBase)
       if (!cuenta.clave) return res.status(400).json({ error: 'Todavía no está puesta la contraseña de aplicación de Google de ' + cuenta.direccion + '. Ponla en «Datos del emisor y cuentas».' })
       try {
         await mandarCorreo(cuenta, {

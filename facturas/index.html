@@ -256,7 +256,7 @@
 
 <header class="cabecera">
   <div class="contenedor">
-    <a class="marca" href="/"><span class="marca__m">M</span><span class="marca__t">Facturas Osemy</span></a>
+    <a class="marca" href="/"><span class="marca__m">M</span><span class="marca__t" id="nombreApp">Facturas Osemy</span></a>
     <div class="acciones-cab">
       <span class="quien" id="quien"></span>
       <button class="btn btn--mini" id="btnSalir" hidden>Salir</button>
@@ -267,7 +267,7 @@
 
 <section class="entrada" id="pantallaEntrada" hidden>
   <div class="tarjeta">
-    <h1>Facturas Osemy</h1>
+    <h1 id="nombreAppEntrada">Facturas Osemy</h1>
     <p class="intro">Entra con el mismo correo y la misma contraseña que usas en el calendario.</p>
     <div class="error" id="entradaError" hidden style="margin-bottom:16px"></div>
     <div class="campo"><label for="eCorreo">Correo</label><input id="eCorreo" type="email" autocomplete="username"></div>
@@ -675,11 +675,23 @@
    y el PDF se crea en el navegador cada vez que se descarga.
 ================================================================== */
 
-const OSEMY = {
-  emisor: { nombre:'OSEMY SPORT ARAVACA 2022 S.L', nif:'B72676158', direccion:'Calle Sepúlveda 133 BJ D\n28011 Madrid' },
-  contacto: 'OSCAR MARTOS 648 64 74 97', forma_pago: 'TRANSFERENCIA BANCARIA', iva: 21,
-  texto_exencion: 'Operación exenta de IVA según el artículo 20 de la Ley 37/1992, del Impuesto sobre el Valor Añadido.'
+/* La misma página sirve para dos empresas, cada una con sus facturas aparte:
+   /facturas → Facturas Osemy · /facturas-aravaca → Facturas Aravaca */
+const EXENCION = 'Operación exenta de IVA según el artículo 20 de la Ley 37/1992, del Impuesto sobre el Valor Añadido.';
+const EMPRESAS = {
+  osemy: { app: '', nombre: 'Facturas Osemy', corto: 'OSEMY',
+    emisor: { nombre:'OSEMY SPORT ARAVACA 2022 S.L', nif:'B72676158', direccion:'Calle Sepúlveda 133 BJ D\n28011 Madrid' },
+    contacto: 'OSCAR MARTOS 648 64 74 97', forma_pago: 'TRANSFERENCIA BANCARIA', iva: 21, texto_exencion: EXENCION },
+  aravaca: { app: 'aravaca', nombre: 'Facturas Aravaca', corto: 'ARAVACA C.F.',
+    emisor: { nombre:'ARAVACA C.F.', nif:'G81529984', direccion:'Calle Fuente del Rey 33\n28023 Madrid' },
+    contacto: '', forma_pago: 'TRANSFERENCIA BANCARIA', iva: 21, texto_exencion: EXENCION }
 };
+const DEFECTO = /^\/facturas-aravaca/.test(location.pathname) ? EMPRESAS.aravaca : EMPRESAS.osemy;
+document.title = DEFECTO.nombre + ' · Apps Mendoza';
+document.getElementById('nombreApp').textContent = DEFECTO.nombre;
+document.getElementById('nombreAppEntrada').textContent = DEFECTO.nombre;
+document.getElementById('btnEmisorDefecto').textContent = 'Volver a los datos de ' + DEFECTO.corto;
+document.getElementById('btnAjustesOsemy').textContent = 'Poner los datos de ' + DEFECTO.corto;
 const P = window.PdfFactura;
 const hoy = new Date();
 let AJUSTES = null;
@@ -743,6 +755,7 @@ async function api(ruta, metodo, cuerpo){
   const cabeceras = { 'Content-Type':'application/json' };
   const pase = leerPase();
   if (pase) cabeceras['Authorization'] = 'Bearer ' + pase;
+  if (DEFECTO.app && ruta.indexOf('/api/facturas') === 0) ruta += (ruta.indexOf('?') >= 0 ? '&' : '?') + 'app=' + DEFECTO.app;
   let r;
   try{ r = await fetch(ruta, { method: metodo || 'GET', headers: cabeceras, body: cuerpo ? JSON.stringify(cuerpo) : undefined }); }
   catch(e){ throw new Error('No hay conexión con el servidor.'); }
@@ -1095,7 +1108,7 @@ $('btnCambiarEmisor').onclick = () => { $('emisorCampos').hidden = false; $('emi
   refrescar();
 }));
 $('btnEmisorDefecto').onclick = () => {
-  emisorFactura = copia(OSEMY.emisor); contactoFactura = OSEMY.contacto;
+  emisorFactura = copia(DEFECTO.emisor); contactoFactura = DEFECTO.contacto;
   pintarEmisor(); refrescar();
 };
 $('btnEmisorGuardar').onclick = async function(){
@@ -1131,7 +1144,7 @@ function mirarSiEsCliente(){
 $('fDeNombre').addEventListener('input', rellenarCliente);
 $('fDeNombre').addEventListener('change', rellenarCliente);
 ['fDeNombre','fDeNif','fDeDir','fFormaPago','fCuenta'].forEach(id => $(id).addEventListener('input', refrescar));
-function textoExencion(){ return (AJUSTES.texto_exencion != null && AJUSTES.texto_exencion !== '') ? AJUSTES.texto_exencion : OSEMY.texto_exencion; }
+function textoExencion(){ return (AJUSTES.texto_exencion != null && AJUSTES.texto_exencion !== '') ? AJUSTES.texto_exencion : DEFECTO.texto_exencion; }
 function verExencion(){
   const cero = aNumero($('fIva').value) === 0;
   $('cajaExencion').hidden = !cero;
@@ -1417,9 +1430,9 @@ $('btnGuardarAjustes').onclick = async function(){
   this.disabled = false;
 };
 $('btnAjustesOsemy').onclick = () => {
-  $('aNombre').value = OSEMY.emisor.nombre; $('aNif').value = OSEMY.emisor.nif; $('aDir').value = OSEMY.emisor.direccion;
-  $('aContacto').value = OSEMY.contacto; $('aFormaPago').value = OSEMY.forma_pago; ponerIva('aIva', OSEMY.iva); $('aExencion').value = OSEMY.texto_exencion;
-  mostrar('okAjustes', 'Puestos los datos de OSEMY. Pulsa «Guardar» para quedártelos.');
+  $('aNombre').value = DEFECTO.emisor.nombre; $('aNif').value = DEFECTO.emisor.nif; $('aDir').value = DEFECTO.emisor.direccion;
+  $('aContacto').value = DEFECTO.contacto; $('aFormaPago').value = DEFECTO.forma_pago; ponerIva('aIva', DEFECTO.iva); $('aExencion').value = DEFECTO.texto_exencion;
+  mostrar('okAjustes', 'Puestos los datos de ' + DEFECTO.corto + '. Pulsa «Guardar» para quedártelos.');
 };
 
 /* IBAN: comprobación del dígito de control (solo avisa, no impide guardar) */
