@@ -413,8 +413,7 @@
           <div class="tarjeta__cab"><h2>Pago</h2></div>
           <div class="tarjeta__cuerpo rejilla">
             <div class="rejilla dos">
-              <div class="campo"><label for="fFormaPago">Forma de pago</label><input id="fFormaPago" list="formasPago">
-                <datalist id="formasPago"><option value="TRANSFERENCIA BANCARIA"><option value="DOMICILIACIÓN BANCARIA"><option value="EFECTIVO"><option value="BIZUM"></datalist></div>
+              <div class="campo"><label for="fFormaPago">Forma de pago</label><select id="fFormaPago"></select></div>
               <div class="campo"><label for="fIva">Tipo de IVA</label><select id="fIva"></select></div>
             </div>
             <div class="campo" id="cajaExencion" hidden>
@@ -422,7 +421,7 @@
               <textarea id="fNotaIva" rows="2"></textarea>
               <p class="ayuda">Las facturas sin IVA tienen que decir por qué no lo llevan. Cámbiala si a tu caso le corresponde otro artículo.</p>
             </div>
-            <div class="campo">
+            <div class="campo" id="cajaCuenta">
               <label for="fCuenta">Cuenta bancaria que sale en la factura</label>
               <div class="fila-num"><select id="fCuenta"></select>
                 <button class="btn btn--mini" id="btnGestionarCuentas" type="button">Añadir cuenta</button></div>
@@ -500,7 +499,7 @@
           <div class="campo"><label for="aDir">Dirección</label><textarea id="aDir" rows="2"></textarea></div>
           <div class="campo"><label for="aContacto">Teléfono de contacto</label><input id="aContacto"></div>
           <div class="rejilla dos">
-            <div class="campo"><label for="aFormaPago">Forma de pago</label><input id="aFormaPago" list="formasPago"></div>
+            <div class="campo"><label for="aFormaPago">Forma de pago por defecto</label><select id="aFormaPago"></select></div>
             <div class="campo"><label for="aIva">IVA por defecto</label><select id="aIva"></select></div>
           </div>
           <div class="campo"><label for="aExencion">Frase de exención para las facturas al 0%</label>
@@ -1088,8 +1087,9 @@ function abrirEditor(f, duplicar){
   ponerIva('fIva', d ? d.iva : AJUSTES.iva);
   $('fNotaIva').value = (d && d.nota_iva) ? d.nota_iva : textoExencion();
   verExencion();
-  $('fFormaPago').value = d && !duplicar ? (d.forma_pago || '') : (AJUSTES.forma_pago || '');
+  ponerFormaPago('fFormaPago', d && !duplicar ? d.forma_pago : AJUSTES.forma_pago);
   pintarSelectorCuentas(d && d.cuenta ? d.cuenta.iban : null);
+  verCuenta();
   pintarEmisor(); pintarLineas(); refrescar();
 }
 
@@ -1153,6 +1153,20 @@ function verExencion(){
 $('fIva').addEventListener('change', () => { verExencion(); refrescar(); });
 $('fNotaIva').addEventListener('input', refrescar);
 $('fCuenta').addEventListener('change', refrescar);
+$('fFormaPago').addEventListener('change', () => { verCuenta(); refrescar(); });
+
+/* forma de pago: transferencia o en metálico (en metálico no sale cuenta bancaria) */
+const FORMAS_PAGO = ['TRANSFERENCIA BANCARIA', 'METÁLICO'];
+function ponerFormaPago(id, valor){
+  const v = String(valor || '').trim() || FORMAS_PAGO[0];
+  const formas = FORMAS_PAGO.slice();
+  if (!formas.some(f => f.toLowerCase() === v.toLowerCase())) formas.push(v);   // p. ej. una importada con otra forma
+  $(id).innerHTML = formas.map(f => '<option value="' + escapar(f) + '">' +
+    escapar(f === 'TRANSFERENCIA BANCARIA' ? 'Transferencia bancaria' : f === 'METÁLICO' ? 'En metálico' : f) + '</option>').join('');
+  $(id).value = formas.find(f => f.toLowerCase() === v.toLowerCase());
+}
+function esMetalico(){ return /^(METALICO|METÁLICO|EFECTIVO|CONTADO)/i.test($('fFormaPago').value.trim()); }
+function verCuenta(){ $('cajaCuenta').hidden = esMetalico(); }
 
 /* --- número y fecha --- */
 function ponerModoNumero(auto){
@@ -1221,6 +1235,7 @@ function pintarSelectorCuentas(ibanElegido){
 }
 let CUENTA_PROPIA = '';
 function cuentaElegida(){
+  if (esMetalico()) return { alias:'', iban:'' };
   const v = $('fCuenta').value;
   if (v === 'ninguna') return { alias:'', iban:'' };
   if (v === 'propia') return { alias:'', iban: CUENTA_PROPIA };
@@ -1386,7 +1401,7 @@ $('btnCancelar').onclick = () => {
 function pintarAjustes(){
   $('aNombre').value = AJUSTES.emisor.nombre || ''; $('aNif').value = AJUSTES.emisor.nif || '';
   $('aDir').value = AJUSTES.emisor.direccion || ''; $('aContacto').value = AJUSTES.contacto || '';
-  $('aFormaPago').value = AJUSTES.forma_pago || ''; ponerIva('aIva', AJUSTES.iva);
+  ponerFormaPago('aFormaPago', AJUSTES.forma_pago); ponerIva('aIva', AJUSTES.iva);
   $('aExencion').value = textoExencion();
   pintarCuentas();
 }
@@ -1431,7 +1446,7 @@ $('btnGuardarAjustes').onclick = async function(){
 };
 $('btnAjustesOsemy').onclick = () => {
   $('aNombre').value = DEFECTO.emisor.nombre; $('aNif').value = DEFECTO.emisor.nif; $('aDir').value = DEFECTO.emisor.direccion;
-  $('aContacto').value = DEFECTO.contacto; $('aFormaPago').value = DEFECTO.forma_pago; ponerIva('aIva', DEFECTO.iva); $('aExencion').value = DEFECTO.texto_exencion;
+  $('aContacto').value = DEFECTO.contacto; ponerFormaPago('aFormaPago', DEFECTO.forma_pago); ponerIva('aIva', DEFECTO.iva); $('aExencion').value = DEFECTO.texto_exencion;
   mostrar('okAjustes', 'Puestos los datos de ' + DEFECTO.corto + '. Pulsa «Guardar» para quedártelos.');
 };
 

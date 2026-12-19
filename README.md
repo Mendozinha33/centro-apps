@@ -116,3 +116,6 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
   se pone una sola vez).
 - Cualquier cambio en `facturas/` vale para las dos apps.
 
+- Forma de pago en desplegable: «Transferencia bancaria» o «En metálico» (en la factura sale TRANSFERENCIA BANCARIA
+  o METÁLICO). En metálico se oculta la cuenta bancaria y no se imprime. Si una factura importada trae otra forma de
+  pago, se añade a la lista para esa factura. Vale para Facturas Osemy y Facturas Aravaca (misma página).
