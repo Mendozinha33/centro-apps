@@ -213,6 +213,15 @@ async function listaInvitados(sql, uid){
   return { invitados: invitados.map(function(i){ return Object.assign(i, { permisos: limpiarPermisos(i.permisos), torneos: limpiarTorneos(i.torneos) }) }) }
 }
 
+/* estado del torneo: el elegido a mano o, si no, el que sale de sus partidos (igual que en la pantalla) */
+const ESTADOS = ['sin','juego','fin']
+function estadoTorneo(d){
+  if (ESTADOS.includes(d.estado)) return d.estado
+  const hay = function(x){ return x !== null && x !== undefined && x !== '' }
+  const es = []
+  marcadores(d).forEach(function(p, k){ if (!k.startsWith('lig:')) es.push(ESTADOS.includes(p.estado) ? p.estado : (hay(p.gl) && hay(p.gv) ? 'fin' : 'sin')) })
+  return !es.some(function(e){ return e !== 'sin' }) ? 'sin' : es.every(function(e){ return e === 'fin' }) ? 'fin' : 'juego'
+}
 async function lista(sql, uid, quien){
   const torneos = await sql`
     select id, nombre,
@@ -220,8 +229,10 @@ async function lista(sql, uid, quien){
       coalesce(jsonb_array_length(datos->'grupos'), 0) as grupos,
       coalesce(jsonb_array_length(datos->'partidos'), 0) as partidos,
       coalesce(datos->'diseno'->>'color', '') as color,
+      jsonb_build_object('estado', datos->'estado', 'partidos', datos->'partidos', 'faseFinal', datos->'faseFinal', 'eliminatoria', datos->'eliminatoria') as d,
       to_char(actualizado at time zone 'Europe/Madrid','YYYY-MM-DD') as actualizado
     from torneos where usuario_id = ${uid} order by actualizado desc, id desc`
+  torneos.forEach(function(t){ t.estado = estadoTorneo(t.d || {}); delete t.d })
   const visibles = quien ? torneos.filter(function(t){ return veTorneo(quien, t.id) }) : torneos
   return { torneos: visibles, yo: quien ? { rol: quien.rol, nombre: quien.nombre, permisos: quien.invitado ? quien.invitado.permisos : null } : undefined }
 }

@@ -464,6 +464,9 @@
   select.estado--sin{background:#EDF1F0;color:var(--tinta);}
   select.estado--juego{background:#FDECEA;border-color:#C0392B;color:#A32A1E;}
   select.estado--fin{background:var(--cesped-suave);border-color:var(--cesped);color:var(--cesped-hondo);}
+  .estado-torneo{margin-top:4px;font-size:13px;color:var(--apagado);}
+  .estado-torneo label{display:inline-flex;gap:8px;align-items:center;}
+  .estado-torneo select{font:inherit;font-weight:600;border:1px solid var(--linea-fuerte);border-radius:99px;padding:4px 10px;}
   .chapa-estado{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:99px;padding:3px 10px;background:#EDF1F0;color:var(--tinta);}
   .chapa-estado--juego{background:#FDECEA;color:#A32A1E;}
   .chapa-estado--juego::before{content:"";width:8px;height:8px;border-radius:50%;background:#C0392B;animation:late 1.4s ease-in-out infinite;}
@@ -686,6 +689,7 @@
     <div style="flex:1;min-width:0">
       <button class="volver" id="btnVolver">← Todos los torneos</button>
       <div><input class="nombre-torneo" id="nombreTorneo" type="text" maxlength="120" aria-label="Nombre del torneo"></div>
+      <div class="estado-torneo" id="estadoTorneo"></div>
     </div>
     <div style="display:grid;gap:8px;justify-items:end">
       <span class="botones-play">
@@ -898,7 +902,7 @@ function pintarLista(){
   caja.innerHTML = TORNEOS.map(function(t){
     const franja = /^#[0-9a-f]{6}$/i.test(t.color || '') ? ' style="background:' + t.color + '"' : '';
     return '<article class="torneo"><div class="torneo__franja"' + franja + '></div><div class="torneo__cuerpo">' +
-      '<h3>' + escapar(t.nombre) + '</h3>' +
+      '<h3>' + escapar(t.nombre) + '</h3>' + (ESTADOS[t.estado] ? '<div>' + chapaEstado(t.estado) + '</div>' : '') +
       '<p>' + t.equipos + (t.equipos === 1 ? ' equipo' : ' equipos') + ' · ' + t.grupos + (t.grupos === 1 ? ' grupo' : ' grupos') +
       ' · ' + t.partidos + (t.partidos === 1 ? ' partido' : ' partidos') + '</p>' +
       '<p>Último cambio: ' + fechaCorta(t.actualizado) + '</p></div>' +
@@ -1265,7 +1269,7 @@ function normalizar(d){
 /* ---------- guardado automático ---------- */
 let temporizador = null, guardando = false, pendiente = false;
 function cambiado(){
-  pendiente = true;
+  pendiente = true; pintarEstadoTorneo();
   $('estadoGuardado').textContent = 'Cambios sin guardar…'; $('estadoGuardado').className = 'guardado';
   clearTimeout(temporizador); temporizador = setTimeout(guardarYa, 700);
 }
@@ -1286,7 +1290,7 @@ async function guardarYa(){
     const fila = T && TORNEOS.filter(function(x){ return x.id === T.id; })[0];
     if (fila){
       fila.nombre = T.nombre; fila.equipos = T.datos.equipos.length; fila.grupos = T.datos.grupos.length;
-      fila.partidos = T.datos.partidos.length;
+      fila.partidos = T.datos.partidos.length; fila.estado = estadoTorneo();
       const h = new Date(); fila.actualizado = h.getFullYear() + '-' + (h.getMonth()+1) + '-' + h.getDate();
     }
   }catch(e){
@@ -1302,7 +1306,26 @@ window.addEventListener('beforeunload', function(e){ if (pendiente){ e.preventDe
 $('nombreTorneo').addEventListener('input', function(){ T.nombre = this.value.trim() || 'Torneo'; cambiado(); });
 
 /* ---------- pestañas ---------- */
+/* estado del torneo: sale solo de sus partidos; si se elige otro a mano, manda el elegido */
+function estadoAutoTorneo(){
+  const todos = T.datos.partidos.concat(ff() ? todosFF().map(function(x){ return x.p; }) : [], cuadro() ? todosLosCruces().map(function(x){ return x.p; }) : []);
+  if (!todos.some(function(p){ return estadoDe(p) !== 'sin'; })) return 'sin';
+  return todos.every(function(p){ return estadoDe(p) === 'fin'; }) ? 'fin' : 'juego';
+}
+function estadoTorneo(){ return ESTADOS[T.datos.estado] ? T.datos.estado : estadoAutoTorneo(); }
+function pintarEstadoTorneo(){
+  const e = estadoTorneo(), c = $('estadoTorneo');
+  if (c.dataset.e === T.id + e + esInvitado()) return;
+  c.dataset.e = T.id + e + esInvitado();
+  if (esInvitado()){ c.innerHTML = chapaEstado(e); return; }
+  c.innerHTML = '<label>Estado del torneo <select class="estado--' + e + '">' + ['sin','juego','fin'].map(function(k){ return '<option value="' + k + '"' + (k === e ? ' selected' : '') + '>' + ESTADOS[k] + '</option>'; }).join('') + '</select></label>';
+  c.querySelector('select').addEventListener('change', function(){
+    if (this.value === estadoAutoTorneo()) delete T.datos.estado; else T.datos.estado = this.value;
+    cambiado();
+  });
+}
 function pintarPestanas(){
+  pintarEstadoTorneo();
   const visibles = Array.from(document.querySelectorAll('#pestanas button')).filter(function(b){ return nivel(b.dataset.p) !== 'no'; });
   if (visibles.length && nivel(pestana) === 'no') pestana = visibles[0].dataset.p;
   document.querySelectorAll('#pestanas button').forEach(function(b){
@@ -1725,6 +1748,50 @@ async function cambiarEstado(id, e){
   actualizarFF(); actualizarCuadro(); cambiado(); repintarQuieto();
 }
 /* al escribir goles en un partido que estaba «sin comenzar», deja de estarlo */
+function soloCifras(i){ const t = i.value.replace(/\D/g, '').slice(0, 2); if (t !== i.value) i.value = t; }
+function ponerEstadoFila(v, p){
+  const se = v.querySelector('select[data-estado="' + p.id + '"]'), e = estadoDe(p);
+  if (se){ se.value = e; se.className = 'estado estado--' + e; }
+}
+/* goles de la fase final. Mientras se escribe no se vuelve a dibujar la pantalla (se perdería la casilla en la que estás);
+   los que pasan de ronda y las tablas se ponen al día al salir de las casillas. */
+let tFinal = null;
+function repintarAlSalir(){
+  clearTimeout(tFinal);
+  tFinal = setTimeout(function(){
+    const a = document.activeElement;
+    if (!T || pestana !== 'final' || PR.modo) return;
+    if (a && $('vista').contains(a) && /INPUT|SELECT/.test(a.tagName)) return;   // sigue escribiendo: ya se hará al salir
+    repintarQuieto();
+  }, 250);
+}
+function engancharGolesFinal(v, dato, buscar, actualizar){
+  const sel = '[data-' + dato + ']', casillas = Array.from(v.querySelectorAll(sel));
+  let tocado = false;
+  casillas.forEach(function(i){
+    const clave = dato === 'ffgol' ? 'ffgol' : 'golcruce';
+    i.addEventListener('input', function(){
+      soloCifras(i);
+      const id = i.dataset[clave], p = buscar(id); if (!p) return;
+      p[i.dataset.lado] = i.value === '' ? null : Number(i.value); trasGol(p);
+      const mias = casillas.filter(function(x){ return x.dataset[clave] === id; });
+      const empate = jugado(p) && Number(p.gl) === Number(p.gv);
+      if (!empate){ p.pl = null; p.pv = null; }
+      mias.forEach(function(x){
+        if (/^p/.test(x.dataset.lado)){ if (!empate) x.value = ''; const c = x.closest('.penaltis'); if (c && (dato !== 'ffgol' || c.dataset.cruce)) c.hidden = !empate; }
+        else x.classList.toggle('lleno', jugado(p));
+      });
+      ponerEstadoFila(v, p); actualizar(); cambiado(); tocado = true;
+    });
+    i.addEventListener('focus', function(){ i.select(); });
+    i.addEventListener('keydown', function(e){
+      if (e.key !== 'Enter') return;
+      const vis = casillas.filter(function(x){ return x.offsetParent; }), sig = vis[vis.indexOf(i) + 1];
+      if (sig) sig.focus(); else i.blur();
+    });
+  });
+  v.querySelectorAll('input, select').forEach(function(x){ x.addEventListener('blur', function(){ if (tocado) repintarAlSalir(); }); });
+}
 function trasGol(p){ if (p.estado === 'sin') delete p.estado; }
 
 function estadisticas(ids, partidos){
@@ -2039,8 +2106,8 @@ function filaPartido(p, o){
   const ll = jugado(p) ? ' lleno' : '';
   return '<div class="partido' + (p.id === ultimoMovido ? ' movido' : '') + '" data-fila="' + p.id + '"><div class="partido__arriba">' +
     '<span class="equipo-celda local">' + (p.local ? escudo(equipo(p.local), 28) : '') + selectorEquipo(p, 'local') + '</span>' +
-    '<span class="marcador"><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-gol="' + p.id + '" data-lado="gl" value="' + (p.gl == null ? '' : p.gl) + '" aria-label="Goles de ' + escapar(equipo(p.local).nombre) + '">' +
-    '<span>–</span><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-gol="' + p.id + '" data-lado="gv" value="' + (p.gv == null ? '' : p.gv) + '" aria-label="Goles de ' + escapar(equipo(p.visitante).nombre) + '"></span>' +
+    '<span class="marcador"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="' + ll + '" data-gol="' + p.id + '" data-lado="gl" value="' + (p.gl == null ? '' : p.gl) + '" aria-label="Goles de ' + escapar(equipo(p.local).nombre) + '">' +
+    '<span>–</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="' + ll + '" data-gol="' + p.id + '" data-lado="gv" value="' + (p.gv == null ? '' : p.gv) + '" aria-label="Goles de ' + escapar(equipo(p.visitante).nombre) + '"></span>' +
     '<span class="equipo-celda">' + (p.visitante ? escudo(equipo(p.visitante), 28) : '') + selectorEquipo(p, 'visitante') + '</span></div>' +
     '<div class="partido__abajo">' + selectorEstado(p) + (o.numero ? '<label title="Escribe en qué lugar quieres este partido">Nº <input type="number" inputmode="numeric" class="pos" min="1" max="' + LISTA_VISTA.length + '" data-posicion="' + p.id + '" value="' + o.numero + '" aria-label="Orden del partido"></label>' : '') +
       '<label>Día <input type="date" data-fecha="' + p.id + '" value="' + (p.fecha || '') + '"></label>' +
@@ -2394,14 +2461,14 @@ function enganchar(v){
   v.querySelectorAll('select[data-estado]').forEach(function(x){ x.addEventListener('change', function(){ cambiarEstado(x.dataset.estado, x.value); }); });
   v.querySelectorAll('[data-gol]').forEach(function(i){
     i.addEventListener('input', function(){
+      soloCifras(i);
       const p = T.datos.partidos.filter(function(x){ return x.id === i.dataset.gol; })[0];
       let n = i.value === '' ? null : Math.max(0, Math.min(99, Math.round(Number(i.value))));
       if (n !== null && isNaN(n)) n = null;
       p[i.dataset.lado] = n; trasGol(p);
       const pareja = v.querySelectorAll('[data-gol="' + p.id + '"]');
       pareja.forEach(function(x){ x.classList.toggle('lleno', jugado(p)); });
-      const se = v.querySelector('select[data-estado="' + p.id + '"]'), e = estadoDe(p);
-      if (se){ se.value = e; se.className = 'estado estado--' + e; }
+      ponerEstadoFila(v, p);
       cambiado(); pintarTablaViva();
     });
     i.addEventListener('keydown', function(e){
@@ -2521,10 +2588,10 @@ function filaCruce(x, num, clasif){
       '<span style="display:grid;gap:2px;min-width:0">' + selectorCruce(p, l, clasif) + (orig ? '<span class="origen">' + escapar(orig) + '</span>' : '') + '</span></span>';
   };
   return '<div class="partido cruce' + (p.id === ultimoMovido ? ' movido' : '') + '" data-filacruce="' + p.id + '"><div class="partido__arriba">' + lado('local') +
-    '<span class="marcador"><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-golcruce="' + p.id + '" data-lado="gl" value="' + (p.gl == null ? '' : p.gl) + '" aria-label="Goles equipo 1">' +
-    '<span>–</span><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-golcruce="' + p.id + '" data-lado="gv" value="' + (p.gv == null ? '' : p.gv) + '" aria-label="Goles equipo 2"></span>' +
+    '<span class="marcador"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="' + ll + '" data-golcruce="' + p.id + '" data-lado="gl" value="' + (p.gl == null ? '' : p.gl) + '" aria-label="Goles equipo 1">' +
+    '<span>–</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="' + ll + '" data-golcruce="' + p.id + '" data-lado="gv" value="' + (p.gv == null ? '' : p.gv) + '" aria-label="Goles equipo 2"></span>' +
     lado('visitante') + '</div>' +
-    (empate ? '<div class="penaltis">Penaltis <input type="number" inputmode="numeric" min="0" max="99" data-golcruce="' + p.id + '" data-lado="pl" value="' + (p.pl == null ? '' : p.pl) + '" aria-label="Penaltis equipo 1"> – <input type="number" inputmode="numeric" min="0" max="99" data-golcruce="' + p.id + '" data-lado="pv" value="' + (p.pv == null ? '' : p.pv) + '" aria-label="Penaltis equipo 2"></div>' : '') +
+    '<div class="penaltis"' + (empate ? '' : ' hidden') + '>Penaltis <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" data-golcruce="' + p.id + '" data-lado="pl" value="' + (p.pl == null ? '' : p.pl) + '" aria-label="Penaltis equipo 1"> – <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" data-golcruce="' + p.id + '" data-lado="pv" value="' + (p.pv == null ? '' : p.pv) + '" aria-label="Penaltis equipo 2"></div>' +
     '<div class="partido__abajo">' + selectorEstado(p) +
       '<label title="Orden en el horario de la fase final">Nº <input type="number" inputmode="numeric" class="pos" min="1" data-poscruce="' + p.id + '" value="' + num + '" aria-label="Orden del cruce"></label>' +
       '<label>Día <input type="date" data-fechacruce="' + p.id + '" value="' + (p.fecha || '') + '"></label>' +
@@ -2635,17 +2702,7 @@ function engancharFinal(v){
       actualizarCuadro(); cambiado(); repintarQuieto();
     });
   });
-  v.querySelectorAll('[data-golcruce]').forEach(function(i){
-    i.addEventListener('change', function(){
-      const p = cruce(i.dataset.golcruce);
-      let n = i.value === '' ? null : Math.max(0, Math.min(99, Math.round(Number(i.value))));
-      if (n !== null && isNaN(n)) n = null;
-      p[i.dataset.lado] = n; trasGol(p);
-      if (!(jugado(p) && Number(p.gl) === Number(p.gv))){ p.pl = null; p.pv = null; }
-      actualizarCuadro(); cambiado(); repintarQuieto();
-    });
-    i.addEventListener('focus', function(){ i.select(); });
-  });
+  engancharGolesFinal(v, 'golcruce', cruce, actualizarCuadro);
   v.querySelectorAll('[data-fechacruce]').forEach(function(i){
     i.addEventListener('change', function(){ cruce(i.dataset.fechacruce).fecha = /^\d{4}-\d{2}-\d{2}$/.test(i.value) ? i.value : ''; cambiado(); });
   });
@@ -2807,10 +2864,10 @@ function filaFF(x, num){
       (orig ? '<span class="origen">' + escapar(orig) + '</span>' : '') + '</span></span>';
   };
   return '<div class="partido' + (x.cruce ? ' cruce' : '') + (p.id === ultimoMovido ? ' movido' : '') + '" data-filaff="' + p.id + '"><div class="partido__arriba">' + lado('local') +
-    '<span class="marcador"><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-ffgol="' + p.id + '" data-lado="gl" value="' + (p.gl == null ? '' : p.gl) + '" aria-label="Goles equipo 1">' +
-    '<span>–</span><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-ffgol="' + p.id + '" data-lado="gv" value="' + (p.gv == null ? '' : p.gv) + '" aria-label="Goles equipo 2"></span>' +
+    '<span class="marcador"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="' + ll + '" data-ffgol="' + p.id + '" data-lado="gl" value="' + (p.gl == null ? '' : p.gl) + '" aria-label="Goles equipo 1">' +
+    '<span>–</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" class="' + ll + '" data-ffgol="' + p.id + '" data-lado="gv" value="' + (p.gv == null ? '' : p.gv) + '" aria-label="Goles equipo 2"></span>' +
     lado('visitante') + '</div>' +
-    (empate ? '<div class="penaltis">Penaltis <input type="number" inputmode="numeric" min="0" max="99" data-ffgol="' + p.id + '" data-lado="pl" value="' + (p.pl == null ? '' : p.pl) + '"> – <input type="number" inputmode="numeric" min="0" max="99" data-ffgol="' + p.id + '" data-lado="pv" value="' + (p.pv == null ? '' : p.pv) + '"></div>' : '') +
+    '<div class="penaltis"' + (x.cruce ? ' data-cruce="1"' : '') + (empate ? '' : ' hidden') + '>Penaltis <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" data-ffgol="' + p.id + '" data-lado="pl" value="' + (p.pl == null ? '' : p.pl) + '"> – <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" data-ffgol="' + p.id + '" data-lado="pv" value="' + (p.pv == null ? '' : p.pv) + '"></div>' +
     '<div class="partido__abajo">' + selectorEstado(p) +
       '<label title="Orden en el horario de la fase final">Nº <input type="number" inputmode="numeric" class="pos" min="1" data-ffpos="' + p.id + '" value="' + num + '" aria-label="Orden"></label>' +
       '<label>Día <input type="date" data-fffecha="' + p.id + '" value="' + (p.fecha || '') + '"></label>' +
@@ -2985,17 +3042,7 @@ function engancharLiguillas(v){
       tras();
     });
   });
-  v.querySelectorAll('[data-ffgol]').forEach(function(i){
-    i.addEventListener('change', function(){
-      const p = partidoFFPorId(i.dataset.ffgol);
-      let n = i.value === '' ? null : Math.max(0, Math.min(99, Math.round(Number(i.value))));
-      if (n !== null && isNaN(n)) n = null;
-      p[i.dataset.lado] = n; trasGol(p);
-      if (!(jugado(p) && Number(p.gl) === Number(p.gv))){ p.pl = null; p.pv = null; }
-      tras();
-    });
-    i.addEventListener('focus', function(){ i.select(); });
-  });
+  engancharGolesFinal(v, 'ffgol', partidoFFPorId, actualizarFF);
   v.querySelectorAll('[data-ffpen]').forEach(function(i){
     i.addEventListener('change', function(){
       const l = ligPorId(i.dataset.ffpen), n = i.value === '' ? NaN : Number(i.value);

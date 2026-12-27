@@ -134,3 +134,7 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
   en trozos de 3,5 MB; 15 MB por canción, 15 por torneo y 120 MB en total). Elegidas en `datos.proyeccion.canciones`.
 - Fotos entre pantallas: `torneo_archivos` con tipo `foto` (hasta 60 por torneo); `datos.proyeccion.entre` dice qué foto va
   después de cada pantalla y `segFoto` cuántos segundos se ve (0 = como las demás).
+- Estado del torneo (`datos.estado`): sale solo de sus partidos; si se elige otro a mano, manda ese hasta que se vuelva a elegir
+  el que toca. Lo cambian el titular y el administrador; se ve en la lista de torneos y bajo el nombre.
+- Casillas de goles: son de texto con teclado numérico. En la fase final no se redibuja la pantalla mientras se escribe
+  (`engancharGolesFinal`, `repintarAlSalir`), porque se perdía la casilla y el número.
