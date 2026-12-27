@@ -460,7 +460,7 @@
   }
   @media (max-width:700px){#pantallaTorneo .barra{flex-direction:column;align-items:stretch;} #pantallaTorneo .barra > div:last-child{justify-items:start !important;}}
   /* estado de cada partido */
-  .partido__abajo select.estado{font-weight:600;border-radius:99px;padding:3px 10px;}
+  .partido__abajo select.estado{width:134px;font-weight:600;border-radius:99px;padding:3px 10px;}
   select.estado--sin{background:#EDF1F0;color:var(--tinta);}
   select.estado--juego{background:#FDECEA;border-color:#C0392B;color:#A32A1E;}
   select.estado--fin{background:var(--cesped-suave);border-color:var(--cesped);color:var(--cesped-hondo);}
@@ -1266,7 +1266,7 @@ function normalizar(d){
 /* ---------- guardado automático ---------- */
 let temporizador = null, guardando = false, pendiente = false;
 function cambiado(){
-  pendiente = true; pintarEstadoTorneo();
+  pendiente = true; refrescarEstados();
   $('estadoGuardado').textContent = 'Cambios sin guardar…'; $('estadoGuardado').className = 'guardado';
   clearTimeout(temporizador); temporizador = setTimeout(guardarYa, 700);
 }
@@ -1719,17 +1719,31 @@ function valorPropio(id, eq){
 function jugado(p){ return p.gl !== null && p.gl !== undefined && p.gl !== '' && p.gv !== null && p.gv !== undefined && p.gv !== ''; }
 
 /* estado del partido: 'sin' (sin comenzar), 'juego' (en juego) o 'fin' (finalizado).
-   Si nadie lo ha puesto a mano: con resultado está finalizado y sin él, sin comenzar. */
+   Solo está finalizado con el resultado puesto. Sin resultado, al llegar su día y su hora pasa solo a «En juego».
+   A mano se puede poner «En juego» (antes de hora, o mientras cambia el marcador) o «Sin comenzar» (si va con retraso). */
 const ESTADOS = { sin:'Sin comenzar', juego:'En juego', fin:'Finalizado' };
-function estadoDe(p){ return ESTADOS[p.estado] ? p.estado : (jugado(p) ? 'fin' : 'sin'); }
-function enJuego(p){ return p.estado === 'juego'; }
+const HORAS_EN_JUEGO = 12;     // si nadie pone el resultado, no se queda «En juego» para siempre
+const RELOJ_MADRID = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Madrid', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+function ahoraMadrid(){ return Date.parse(RELOJ_MADRID.format(new Date()).replace(' ', 'T') + ':00Z'); }
+function enHorario(p){
+  if (!p.fecha || !p.hora || !p.local || !p.visitante) return false;
+  const pasa = ahoraMadrid() - Date.parse(p.fecha + 'T' + p.hora + ':00Z');
+  return pasa >= 0 && pasa < HORAS_EN_JUEGO * 3600000;
+}
+function estadoDe(p){
+  if (p.estado === 'juego') return 'juego';
+  if (jugado(p)) return 'fin';
+  return p.estado !== 'sin' && enHorario(p) ? 'juego' : 'sin';
+}
+function enJuego(p){ return estadoDe(p) === 'juego'; }
 /* con resultado y sin seguir jugándose: solo estos deciden quién pasa de ronda */
 function terminado(p){ return jugado(p) && !enJuego(p); }
 function selectorEstado(p){
   const e = estadoDe(p);
   return '<select class="estado estado--' + e + '" data-estado="' + p.id + '" aria-label="Estado del partido">' +
-    ['sin','juego','fin'].map(function(k){ return '<option value="' + k + '"' + (k === e ? ' selected' : '') + '>' + ESTADOS[k] + '</option>'; }).join('') + '</select>';
+    ['sin','juego','fin'].map(function(k){ return '<option value="' + k + '"' + (k === e ? ' selected' : '') + (k === 'fin' && !jugado(p) ? ' disabled' : '') + '>' + (k === 'fin' ? textoFin(p) : ESTADOS[k]) + '</option>'; }).join('') + '</select>';
 }
+function textoFin(p){ return jugado(p) ? ESTADOS.fin : 'Finalizado (pon antes el resultado)'; }
 function chapaEstado(e){ return '<span class="chapa-estado chapa-estado--' + e + '">' + ESTADOS[e] + '</span>'; }
 function partidoCualquiera(id){
   return T.datos.partidos.filter(function(p){ return p.id === id; })[0] || (ff() && partidoFFPorId(id)) || cruce(id);
@@ -1741,15 +1755,40 @@ async function cambiarEstado(id, e){
     if (hay && !(await seguro('Este partido ya tiene goles puestos. ¿Borrar el resultado y dejarlo sin comenzar?'))){ repintarQuieto(); return; }
     p.gl = null; p.gv = null; if ('pl' in p) p.pl = null; if ('pv' in p) p.pv = null;
     delete p.estado;
-  } else p.estado = e;
+    if (estadoDe(p) !== 'sin') p.estado = 'sin';      // ya es su hora: se queda así hasta que se cambie
+  } else if (e === 'fin'){
+    if (!jugado(p)){ alert('Pon antes el resultado del partido.'); repintarQuieto(); return; }
+    delete p.estado;
+  } else p.estado = 'juego';
   actualizarFF(); actualizarCuadro(); cambiado(); repintarQuieto();
 }
 /* al escribir goles en un partido que estaba «sin comenzar», deja de estarlo */
 function soloCifras(i){ const t = i.value.replace(/\D/g, '').slice(0, 2); if (t !== i.value) i.value = t; }
 function ponerEstadoFila(v, p){
   const se = v.querySelector('select[data-estado="' + p.id + '"]'), e = estadoDe(p);
-  if (se){ se.value = e; se.className = 'estado estado--' + e; }
+  if (!se) return;
+  const fin = se.querySelector('option[value="fin"]');
+  if (fin.disabled === jugado(p)){ fin.disabled = !jugado(p); fin.textContent = textoFin(p); }
+  if (se.value !== e) se.value = e;
+  se.className = 'estado estado--' + e;
 }
+/* pone al día los estados que se ven, sin volver a dibujar nada */
+function refrescarEstados(){
+  if (!T) return;
+  pintarEstadoTorneo();
+  document.querySelectorAll('#vista select[data-estado]').forEach(function(x){ const p = partidoCualquiera(x.dataset.estado); if (p) ponerEstadoFila($('vista'), p); });
+}
+/* según pasan los minutos, los partidos que llegan a su hora pasan a «En juego» */
+let horaVista = '';
+setInterval(function(){
+  if (!T || PR.modo) return;
+  const h = [T.id].concat(T.datos.partidos, ff() ? todosFF().map(function(x){ return x.p; }) : [], cuadro() ? todosLosCruces().map(function(x){ return x.p; }) : []).map(function(p){ return p && p.id ? estadoDe(p) : p; }).join();
+  if (h === horaVista) return;
+  horaVista = h;
+  const a = document.activeElement;
+  if (document.querySelector('.velo:not([hidden])') || (a && $('vista').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) refrescarEstados();
+  else { pintarEstadoTorneo(); if (['partidos','final','clasificacion'].indexOf(pestana) >= 0) repintarQuieto(); }
+}, 15000);
 /* goles de la fase final. Mientras se escribe no se vuelve a dibujar la pantalla (se perdería la casilla en la que estás);
    los que pasan de ronda y las tablas se ponen al día al salir de las casillas. */
 let tFinal = null;

@@ -163,7 +163,7 @@ function soloResultados(guardados, enviados, cambiados){
       p.penaltis = pen; return
     }
     ;['gl','gv','pl','pv'].forEach(function(k){ const n = gol(x[k]); if (n === null && !(k in p)) return; p[k] = n })
-    if (['sin','juego','fin'].indexOf(x.estado) >= 0) p.estado = x.estado; else delete p.estado
+    if (['sin','juego'].indexOf(x.estado) >= 0) p.estado = x.estado; else delete p.estado
   })
 }
 
@@ -215,11 +215,17 @@ async function listaInvitados(sql, uid){
 
 /* estado del torneo: el elegido a mano o, si no, el que sale de sus partidos (igual que en la pantalla) */
 const ESTADOS = ['sin','juego','fin']
+const RELOJ_MADRID = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Madrid', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' })
 function estadoTorneo(d){
   if (ESTADOS.includes(d.estado)) return d.estado
   const hay = function(x){ return x !== null && x !== undefined && x !== '' }
+  const ahora = Date.parse(RELOJ_MADRID.format(new Date()).replace(' ', 'T') + ':00Z')
   const es = []
-  marcadores(d).forEach(function(p, k){ if (!k.startsWith('lig:')) es.push(ESTADOS.includes(p.estado) ? p.estado : (hay(p.gl) && hay(p.gv) ? 'fin' : 'sin')) })
+  marcadores(d).forEach(function(p, k){
+    if (k.startsWith('lig:')) return
+    const pasa = p.fecha && p.hora && p.local && p.visitante ? ahora - Date.parse(p.fecha + 'T' + p.hora + ':00Z') : -1
+    es.push(p.estado === 'juego' ? 'juego' : hay(p.gl) && hay(p.gv) ? 'fin' : p.estado !== 'sin' && pasa >= 0 && pasa < 12 * 3600000 ? 'juego' : 'sin')
+  })
   return !es.some(function(e){ return e !== 'sin' }) ? 'sin' : es.every(function(e){ return e === 'fin' }) ? 'fin' : 'juego'
 }
 async function lista(sql, uid, quien){

@@ -140,3 +140,6 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
   (`engancharGolesFinal`, `repintarAlSalir`), porque se perdía la casilla y el número.
 - Torneos de cada persona: al dar de alta o cambiar el perfil hay que marcarlos uno a uno (el servidor no admite «todos»).
   Las altas antiguas con «todos» siguen igual hasta que se editen.
+- Estado según el horario: al llegar su día y hora (hora de Madrid, con los dos equipos puestos) el partido pasa solo a «En juego»
+  hasta que tiene resultado (máximo 12 h). «Finalizado» exige resultado. A mano se guarda `estado: 'juego'` o `'sin'` (retraso).
+  La cuenta está en `estadoDe()` y, para la lista de torneos, en `estadoTorneo()` de `api/torneos.js`: si cambia una, cambia la otra.
