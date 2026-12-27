@@ -429,7 +429,7 @@
   .pr-dos .pr-tabla{font-size:clamp(12px,1.55vw,30px);}
   .pr-dos .pr-tabla td,.pr-dos .pr-tabla th{padding-left:.45em;padding-right:.45em;}
   .pr-partidos{display:grid;gap:.9vh;font-size:clamp(13px,1.55vw,28px);}
-  .pr-partido{display:grid;grid-template-columns:5.2em minmax(0,1fr) 4em minmax(0,1fr);gap:.6em;align-items:center;background:rgba(255,255,255,.07);
+  .pr-partido{display:grid;grid-template-columns:5.6em minmax(0,1fr) 4em minmax(0,1fr);gap:.6em;align-items:center;background:rgba(255,255,255,.07);
     border-radius:10px;padding:.5em .7em;}
   .pr-partido .cuando{font-size:.72em;opacity:.8;line-height:1.2;font-variant-numeric:tabular-nums;}
   .pr-partido .res{text-align:center;font-weight:800;font-variant-numeric:tabular-nums;background:#fff;color:#0F1A21;border-radius:6px;padding:.15em 0;font-size:1.1em;}
@@ -450,7 +450,7 @@
   .pr-vacio{font-size:clamp(18px,2.6vw,44px);opacity:.8;text-align:center;}
   .pr-mandos{white-space:nowrap;}
   @media (max-width:700px){
-    .pr-mandos{top:auto;bottom:6.5vh;}
+    .pr-mandos{top:auto;bottom:6.5vh;flex-wrap:wrap;justify-content:center;width:96vw;}
     .pr-mandos button,.pr-mandos select{font-size:13px;padding:7px 10px;}
   }
   @media (max-aspect-ratio: 1/1){
@@ -458,6 +458,53 @@
     .pr-tabla{font-size:clamp(13px,3.6vw,32px);}
     .pr-partidos{font-size:clamp(12px,2.8vw,24px);}
   }
+  @media (max-width:700px){#pantallaTorneo .barra{flex-direction:column;align-items:stretch;} #pantallaTorneo .barra > div:last-child{justify-items:start !important;}}
+  /* estado de cada partido */
+  .partido__abajo select.estado{font-weight:600;border-radius:99px;padding:3px 10px;}
+  select.estado--sin{background:#EDF1F0;color:var(--tinta);}
+  select.estado--juego{background:#FDECEA;border-color:#C0392B;color:#A32A1E;}
+  select.estado--fin{background:var(--cesped-suave);border-color:var(--cesped);color:var(--cesped-hondo);}
+  .chapa-estado{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:99px;padding:3px 10px;background:#EDF1F0;color:var(--tinta);}
+  .chapa-estado--juego{background:#FDECEA;color:#A32A1E;}
+  .chapa-estado--juego::before{content:"";width:8px;height:8px;border-radius:50%;background:#C0392B;animation:late 1.4s ease-in-out infinite;}
+  .chapa-estado--fin{background:var(--cesped-suave);color:var(--cesped-hondo);}
+  @keyframes late{50%{opacity:.25;}}
+  .pr-vivo{color:#FF9C8F;font-weight:800;white-space:nowrap;}
+  .pr-vivo::before{content:"";display:inline-block;width:.6em;height:.6em;border-radius:50%;background:#FF5B4A;margin-right:.35em;animation:late 1.4s ease-in-out infinite;}
+  .pr-hecho{font-weight:700;}
+  @media (prefers-reduced-motion:reduce){.pr-vivo::before,.chapa-estado--juego::before{animation:none;}}
+  /* perfiles */
+  .perfiles{display:grid;gap:8px;}
+  .perfiles label{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;border:1px solid var(--linea-fuerte);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff;}
+  .perfiles label:has(input:checked){border-color:var(--cesped);background:var(--cesped-suave);}
+  .perfiles input{margin:3px 0 0;grid-row:span 2;}
+  .perfiles b{font-size:14.5px;}
+  .perfiles small{font-size:13px;color:var(--apagado);}
+  /* música y fotos de las pantallas (vale para el panel oscuro y para la pestaña Diseño) */
+  .pm-btn{font:inherit;font-size:13.5px;border:1px solid currentColor;background:transparent;color:inherit;border-radius:8px;padding:6px 11px;cursor:pointer;}
+  .pm-btn:disabled{opacity:.45;cursor:default;}
+  .pm-fila{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .pm-lista{list-style:none;margin:12px 0;padding:0;}
+  .pm-lista li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(128,145,148,.35);font-size:14px;}
+  .pm-lista label{display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer;}
+  .pm-lista .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pm-lista li.suena .n{font-weight:700;}
+  .pm-lista li.suena .n::after{content:" · sonando";font-weight:600;opacity:.75;}
+  .pm-quitar{font:inherit;font-size:12.5px;background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:4px;}
+  .pm-nota{font-size:13px;opacity:.8;margin:0;}
+  .pm-aviso{font-size:13.5px;font-weight:600;margin:8px 0 0;}
+  .pm-aviso:empty{display:none;}
+  .pm-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:8px 0 18px;}
+  .pm-foto{display:grid;gap:6px;align-content:start;font-size:13px;}
+  .pm-foto .hueco-foto{aspect-ratio:16/9;border-radius:8px;border:1px dashed currentColor;display:grid;place-items:center;overflow:hidden;font:inherit;font-size:13px;background:transparent;color:inherit;cursor:pointer;padding:0;width:100%;}
+  .pm-foto .hueco-foto img{width:100%;height:100%;object-fit:contain;background:#0F1A21;display:block;}
+  .pm-foto .hueco-foto:has(img){border-style:solid;}
+  .pm-titulo{font-size:13px;font-weight:700;margin:12px 0 0;}
+  #proyector.con-foto .pr-cab,#proyector.con-foto .pr-titulo,#proyector.con-foto .capa-fondo{display:none;}
+  #proyector.con-foto .pr-cuerpo{padding:0;}
+  .pr-foto{position:absolute;inset:0;overflow:hidden;background:#0B1319;}
+  .pr-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}
+  .pr-foto img.difusa{object-fit:cover;filter:blur(32px) brightness(.45);transform:scale(1.1);}
   .solo-ver{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;background:#EDF1F0;border-radius:99px;padding:3px 10px;color:var(--apagado);}
   .ventana__cab{padding:18px 22px;border-bottom:1px solid var(--linea);display:flex;justify-content:space-between;align-items:center;}
   .ventana__cab h2{font-family:var(--serif);font-size:21px;font-weight:500;margin:0;}
@@ -617,13 +664,13 @@
     <div>
       <button class="volver" id="btnVolverInv">← Todos los torneos</button>
       <h1 class="titulo">Usuarios de torneos</h1>
-      <p class="sub">Personas que solo entran en Mis torneos y ven los apartados que tú elijas.</p>
+      <p class="sub">Personas que solo entran en Mis torneos, con el perfil que tú elijas: invitado, gestor o administrador.</p>
     </div>
     <button class="btn btn--cesped" id="btnAltaInv">+ Dar de alta</button>
   </div>
   <div class="ok" id="avisoInv" hidden></div>
   <section class="tarjeta"><ul class="invitados" id="listaInv"></ul></section>
-  <p class="nota-peq" style="margin-top:14px">Entran en <b>centro-apps.vercel.app/torneos</b> con el correo y la contraseña que les pongas. No pueden entrar en tus otras aplicaciones, ni crear o borrar torneos, ni ver esta pantalla. Si das de baja a alguien, deja de poder entrar al momento.</p>
+  <p class="nota-peq" style="margin-top:14px">Entran en <b>centro-apps.vercel.app/torneos</b> con el correo y la contraseña que les pongas. No pueden entrar en tus otras aplicaciones ni ver esta pantalla. Solo el perfil de administrador puede crear o borrar torneos. Si das de baja a alguien, deja de poder entrar al momento.</p>
 </div>
 
 <div class="velo" id="veloInv" hidden>
@@ -697,6 +744,8 @@
     <select id="prTiempo" aria-label="Tiempo por pantalla">
       <option value="15">15 s</option><option value="30">30 s</option><option value="60" selected>1 min</option><option value="120">2 min</option><option value="300">5 min</option>
     </select>
+    <button id="prMusica" title="Música">🎵 Música</button>
+    <button id="prFotos" title="Fotos entre las pantallas">📷 Fotos</button>
     <button id="prFondo" title="Elegir el fondo">🖼 Fondo</button>
     <button class="pr-stop" id="prStop">■ Stop</button>
   </div>
@@ -782,7 +831,7 @@ async function api(ruta, metodo, cuerpo){
 
 /* ---------- entrada ---------- */
 function cerrarSesion(){
-  guardarPase(''); quitarDiseno(); YO = null; T = null;
+  guardarPase(''); quitarDiseno(); YO = null; T = null; olvidarMedios();
   ['pantallaLista','pantallaTorneo','pantallaInvitados','cargando','btnSalir'].forEach(function(id){ ver(id, false); });
   ver('pantallaEntrada', true); $('quien').textContent = '';
 }
@@ -820,10 +869,13 @@ $('btnEntrar').addEventListener('click', async function(){
 $('btnSalir').addEventListener('click', cerrarSesion);
 
 /* ---------- lista de torneos ---------- */
-let YO = null;          // { rol: 'titular' | 'usuario' | 'invitado', permisos }
+let YO = null;          // { rol: 'titular' | 'usuario' | 'admin' | 'invitado', permisos }; «admin» = administrador solo de torneos
 function esInvitado(){ return !!(YO && YO.rol === 'invitado'); }
 function nivel(p){ return esInvitado() ? ((YO.permisos || {})[p] || 'no') : 'editar'; }
-function puedeEditarAlgo(){ return !esInvitado() || ['partidos','final','equipos','grupos','normas','reglamento','diseno'].some(function(p){ return nivel(p) === 'editar'; }); }
+/* nivel «resultados» (perfil Gestor): ve el apartado y solo cambia resultados y estado de los partidos */
+function perfil(){ return esInvitado() ? ((YO.permisos || {}).perfil || 'medida') : 'admin'; }
+function puedeResultados(){ return nivel('partidos') === 'resultados' || nivel('final') === 'resultados'; }
+function puedeEditarAlgo(){ return !esInvitado() || puedeResultados() || ['partidos','final','equipos','grupos','normas','reglamento','diseno'].some(function(p){ return nivel(p) === 'editar'; }); }
 async function cargarLista(){
   const d = await api('/api/torneos');
   TORNEOS = d.torneos; YO = d.yo || { rol:'titular' };
@@ -832,6 +884,7 @@ async function cargarLista(){
   pintarLista();
 }
 function mostrarLista(){
+  pararMusica();
   quitarDiseno();
   ver('pantallaTorneo', false); ver('pantallaLista', true);
   pintarLista();
@@ -885,8 +938,15 @@ const ATAJOS = [
   { nombre:'Ver todo', p:{ clasificacion:'ver', partidos:'ver', final:'ver', equipos:'ver', grupos:'ver', normas:'ver', reglamento:'ver', diseno:'ver' } },
   { nombre:'Cambiar todo', p:{ clasificacion:'ver', partidos:'editar', final:'editar', equipos:'editar', grupos:'editar', normas:'editar', reglamento:'editar', diseno:'editar' } }
 ];
+const PERFILES = [
+  { id:'invitado', nombre:'Invitado', ayuda:'Solo mira «Partidos y resultados» y «Fase final». No puede cambiar nada.' },
+  { id:'gestor', nombre:'Gestor', ayuda:'Pone los resultados y el estado de los partidos, y puede darle al play de «Clasificaciones grupos» y «Fase final». Nada más.' },
+  { id:'admin', nombre:'Administrador', ayuda:'Puede hacer todo en los torneos: crearlos, cambiarlos y borrarlos. Las altas y contraseñas de otras personas siguen siendo solo tuyas.' },
+  { id:'medida', nombre:'A medida', ayuda:'Tú eliges, apartado por apartado, qué ve y qué puede cambiar.' }
+];
 let INVITADOS = [];
 async function mostrarInvitados(){
+  pararMusica();
   quitarDiseno();
   ['pantallaLista','pantallaTorneo','cargando'].forEach(function(id){ ver(id, false); });
   ver('pantallaInvitados', true); window.scrollTo(0, 0);
@@ -895,6 +955,8 @@ async function mostrarInvitados(){
   catch(e){ $('listaInv').innerHTML = '<li><p class="error" style="margin:0">' + escapar(e.message) + '</p></li>'; }
 }
 function resumenPermisos(i){
+  const pf = PERFILES.filter(function(x){ return x.id === i.permisos.perfil && x.id !== 'medida'; })[0];
+  if (pf) return '<span class="chip-perm chip-perm--editar">' + pf.nombre + '</span> <span style="font-size:13px;color:var(--apagado)">' + pf.ayuda.split('. ')[0].replace(/\.$/, '') + '.</span>';
   const chips = APARTADOS.filter(function(a){ return i.permisos[a.id] !== 'no'; }).map(function(a){
     return '<span class="chip-perm' + (i.permisos[a.id] === 'editar' ? ' chip-perm--editar' : '') + '">' + escapar(a.nombre) + (i.permisos[a.id] === 'editar' ? ' · cambia' : ' · ve') + '</span>';
   });
@@ -914,7 +976,7 @@ function pintarInvitados(){
     return '<li><span class="inicial">' + escapar((i.nombre || '?').charAt(0).toUpperCase()) + '</span>' +
       '<div class="persona"><b>' + escapar(i.nombre) + '</b><span>' + escapar(i.correo) + ' · alta el ' + escapar(i.alta) + '</span>' +
       '<span><b style="font-size:13px;color:var(--tinta)">Torneos:</b> ' + escapar(resumenTorneos(i)) + '</span><div>' + resumenPermisos(i) + '</div></div>' +
-      '<div class="acc"><button class="btn btn--mini" data-invperm="' + i.id + '">Permisos</button>' +
+      '<div class="acc"><button class="btn btn--mini" data-invperm="' + i.id + '">Cambiar perfil</button>' +
       '<button class="btn btn--mini" data-invclave="' + i.id + '">Nueva contraseña</button>' +
       '<button class="btn btn--mini btn--peligro" data-invbaja="' + i.id + '">Dar de baja</button></div></li>';
   }).join('');
@@ -947,9 +1009,10 @@ function claveAlAzar(){
 }
 function formInvitado(i){
   const nuevo = !i;
+  const pf = i ? (i.permisos.perfil || 'medida') : 'invitado';
   const p = i ? i.permisos : { clasificacion:'ver', partidos:'ver', final:'ver', equipos:'no', grupos:'no', normas:'no', reglamento:'ver', diseno:'no' };
   const tor = i ? i.torneos : 'todos';
-  abrirInv(nuevo ? 'Dar de alta a un usuario de torneos' : 'Permisos de ' + i.nombre,
+  abrirInv(nuevo ? 'Dar de alta a un usuario de torneos' : 'Perfil de ' + i.nombre,
     '<div class="error" id="invError" hidden></div>' +
     '<div class="rejilla2"><div class="campo"><label for="iNombre">Nombre</label><input id="iNombre" type="text" maxlength="80" value="' + escapar(i ? i.nombre : '') + '"></div>' +
     (nuevo ? '<div class="campo"><label for="iCorreo">Correo</label><input id="iCorreo" type="email" maxlength="160" autocomplete="off"></div>'
@@ -961,17 +1024,21 @@ function formInvitado(i){
       '<div class="lista-check" id="iTorneos"' + (tor === 'todos' ? ' hidden' : '') + '>' + (TORNEOS.length ? TORNEOS.map(function(t){
         return '<label><input type="checkbox" value="' + t.id + '"' + (tor !== 'todos' && tor.indexOf(t.id) >= 0 ? ' checked' : '') + '> ' + escapar(t.nombre) + '</label>';
       }).join('') : '<span class="nota-peq">No hay torneos todavía.</span>') + '</div></div>' +
-    '<div class="campo"><span class="lbl">Qué apartados ve y si puede cambiarlos</span>' +
+    '<div class="campo"><span class="lbl">Perfil</span><div class="perfiles">' + PERFILES.map(function(x){
+      return '<label><input type="radio" name="iPerfil" value="' + x.id + '"' + (x.id === pf ? ' checked' : '') + '><b>' + x.nombre + '</b><small>' + x.ayuda + '</small></label>';
+    }).join('') + '</div></div>' +
+    '<div class="campo" id="iMedida"' + (pf === 'medida' ? '' : ' hidden') + '><span class="lbl">Qué apartados ve y si puede cambiarlos</span>' +
       '<div class="atajos">Rápido: ' + ATAJOS.map(function(a, k){ return '<button type="button" data-atajo="' + k + '">' + escapar(a.nombre) + '</button>'; }).join('') + '</div>' +
       '<table class="permisos"><tbody>' + APARTADOS.map(function(a){
-        const v = p[a.id] || 'no';
+        const v = p[a.id] === 'resultados' ? 'ver' : (p[a.id] || 'no');
         const op = function(val, txt, off){ return '<label><input type="radio" name="perm_' + a.id + '" value="' + val + '"' + (v === val ? ' checked' : '') + (off ? ' disabled' : '') + '>' + txt + '</label>'; };
         return '<tr><td><b style="font-weight:600">' + escapar(a.nombre) + '</b>' + (a.ayuda ? '<br><span class="nota-peq">' + a.ayuda + '</span>' : '') + '</td>' +
           '<td><span class="segmento">' + op('no', 'Oculto') + op('ver', 'Solo ver') + op('editar', 'Ver y cambiar', a.sinCambiar) + '</span></td></tr>';
       }).join('') + '</tbody></table></div>' +
-    '<div class="ventana__pie"><button class="btn" id="iCancelar">Cancelar</button><button class="btn btn--cesped" id="iGuardar">' + (nuevo ? 'Dar de alta' : 'Guardar permisos') + '</button></div>');
+    '<div class="ventana__pie"><button class="btn" id="iCancelar">Cancelar</button><button class="btn btn--cesped" id="iGuardar">' + (nuevo ? 'Dar de alta' : 'Guardar') + '</button></div>');
   const caja = $('cuerpoInv');
   if (nuevo) $('iOtra').addEventListener('click', function(){ $('iClave').value = claveAlAzar(); });
+  caja.querySelectorAll('input[name="iPerfil"]').forEach(function(x){ x.addEventListener('change', function(){ $('iMedida').hidden = x.value !== 'medida'; }); });
   caja.querySelectorAll('input[name="iTor"]').forEach(function(r1){ r1.addEventListener('change', function(){ $('iTorneos').hidden = r1.value === 'todos' && r1.checked; }); });
   caja.querySelectorAll('[data-atajo]').forEach(function(b){
     b.addEventListener('click', function(){
@@ -981,14 +1048,14 @@ function formInvitado(i){
   });
   $('iCancelar').addEventListener('click', cerrarVentanaInv);
   $('iGuardar').addEventListener('click', async function(){
-    const permisos = {};
+    const permisos = { perfil: caja.querySelector('input[name="iPerfil"]:checked').value };
     APARTADOS.forEach(function(ap){ const x = caja.querySelector('input[name="perm_' + ap.id + '"]:checked'); permisos[ap.id] = x ? x.value : 'no'; });
     const todos = caja.querySelector('input[name="iTor"][value="todos"]').checked;
     const torneos = todos ? 'todos' : Array.from(caja.querySelectorAll('#iTorneos input:checked')).map(function(x){ return Number(x.value); });
     const nombre = $('iNombre').value.trim();
     mostrarError('invError', '');
     if (!nombre){ mostrarError('invError', 'Pon el nombre de la persona.'); return; }
-    if (!APARTADOS.some(function(ap){ return permisos[ap.id] !== 'no'; })){ mostrarError('invError', 'Elige al menos un apartado que pueda ver.'); return; }
+    if (permisos.perfil === 'medida' && !APARTADOS.some(function(ap){ return permisos[ap.id] !== 'no'; })){ mostrarError('invError', 'Elige al menos un apartado que pueda ver.'); return; }
     if (!todos && !torneos.length){ mostrarError('invError', 'Elige al menos un torneo, o «Todos».'); return; }
     this.disabled = true;
     try{
@@ -1081,16 +1148,16 @@ async function segunDireccion(){
   ver('pantallaLista', false); ver('cargando', true); $('cargando').textContent = 'Abriendo el torneo…';
   try{
     const d = await api('/api/torneos?id=' + m[1]);
-    T = d.torneo; normalizar(T.datos); escudoNuevo = null; nombreNuevo = '';
-    ARCHIVOS = []; docAbierto = {};
-    try{ ARCHIVOS = (await api('/api/torneos?archivos=' + T.id)).archivos; }catch(e){}
+    ponerTorneo(d.torneo); escudoNuevo = null; nombreNuevo = '';
+    ARCHIVOS = []; CANCIONES = []; docAbierto = {};
+    try{ const a = await api('/api/torneos?archivos=' + T.id); ARCHIVOS = a.archivos; CANCIONES = a.canciones || []; }catch(e){}
     aplicarDiseno();
     grupoPartidos = null;
     ver('cargando', false); ver('pantallaTorneo', true);
     $('nombreTorneo').value = T.nombre;
     $('nombreTorneo').readOnly = esInvitado();
-    ver('playGrupos', nivel('clasificacion') !== 'no');
-    ver('playFinal', nivel('final') !== 'no');
+    ver('playGrupos', perfil() !== 'invitado' && nivel('clasificacion') !== 'no');
+    ver('playFinal', perfil() !== 'invitado' && nivel('final') !== 'no');
     $('estadoGuardado').innerHTML = puedeEditarAlgo() ? 'Guardado' : '<span class="solo-ver">Solo ver</span>';
     if (!T.datos.equipos.length && !esInvitado()) pestana = 'equipos';
     pintarPestanas(); pintarVista();
@@ -1101,6 +1168,40 @@ async function segunDireccion(){
 }
 window.addEventListener('hashchange', function(){ segunDireccion(); });
 $('btnVolver').addEventListener('click', async function(){ await guardarYa(); location.hash = ''; });
+
+/* pone en pantalla los datos que llegan del servidor. Los que pasan de ronda se vuelven a calcular aquí,
+   porque quien solo mete resultados no guarda los emparejamientos. */
+function ponerTorneo(t){
+  T = t; normalizar(T.datos); actualizarFF(); actualizarCuadro();
+  T.base = fotoResultados(T.datos);
+}
+/* los resultados de cada partido tal y como están: sirve para saber cuáles se han tocado en este aparato */
+function fotoResultados(d){
+  const m = {};
+  const pon = function(p){ if (p && p.id) m[p.id] = JSON.stringify([p.gl, p.gv, p.pl, p.pv, p.estado].map(function(x){ return x === undefined ? null : x; })); };
+  d.partidos.forEach(pon);
+  if (d.faseFinal){ d.faseFinal.liguillas.forEach(function(l){ l.partidos.forEach(pon); m['lig:' + l.id] = JSON.stringify(l.penaltis || {}); }); pon(d.faseFinal.final); pon(d.faseFinal.tercero); }
+  if (d.eliminatoria){ d.eliminatoria.rondas.forEach(function(r){ r.partidos.forEach(pon); }); if (d.eliminatoria.tercero) pon(d.eliminatoria.tercero.partido); }
+  return m;
+}
+/* mira si otra persona ha cambiado algo y, si es así, lo trae. Devuelve true si ha habido cambios */
+async function traerCambios(){
+  if (!T || pendiente || guardando) return false;
+  const id = T.id;
+  try{
+    const v = await api('/api/torneos?version=' + id);
+    if (!T || T.id !== id || v.version === T.version) return false;
+    const d = await api('/api/torneos?id=' + id);
+    if (!T || T.id !== id || pendiente || guardando) return false;
+    ponerTorneo(d.torneo); return true;
+  }catch(e){ return false; }
+}
+setInterval(async function(){
+  if (!T || PR.modo || document.visibilityState !== 'visible' || ['partidos','final','clasificacion'].indexOf(pestana) < 0) return;
+  const libre = function(){ const a = document.activeElement; return !document.querySelector('.velo:not([hidden])') && !(a && $('vista').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)); };
+  if (!libre()) return;
+  if (await traerCambios() && !PR.modo){ pintarPestanas(); if (libre()) repintarQuieto(); }
+}, 45000);
 
 function normalizar(d){
   d.equipos = Array.isArray(d.equipos) ? d.equipos : [];
@@ -1175,10 +1276,14 @@ async function guardarYa(){
   guardando = true; pendiente = false;
   $('estadoGuardado').textContent = 'Guardando…';
   try{
-    await api('/api/torneos', 'POST', { accion:'guardar', id: T.id, nombre: T.nombre || 'Torneo', datos: T.datos });
+    const suyo = T, foto = fotoResultados(T.datos);
+    const cambiados = Object.keys(foto).filter(function(k){ return foto[k] !== suyo.base[k]; });
+    const d = await api('/api/torneos', 'POST', { accion:'guardar', id: T.id, nombre: T.nombre || 'Torneo', datos: T.datos, cambiados: cambiados });
+    suyo.base = foto;
+    if (d.antes === suyo.version) suyo.version = d.version;   // si no coincide, otro ha guardado entre medias: se traerá solo
     $('estadoGuardado').textContent = pendiente ? 'Cambios sin guardar…' : 'Guardado';
     $('estadoGuardado').className = 'guardado';
-    const fila = TORNEOS.filter(function(x){ return x.id === T.id; })[0];
+    const fila = T && TORNEOS.filter(function(x){ return x.id === T.id; })[0];
     if (fila){
       fila.nombre = T.nombre; fila.equipos = T.datos.equipos.length; fila.grupos = T.datos.grupos.length;
       fila.partidos = T.datos.partidos.length;
@@ -1232,14 +1337,21 @@ function pintarVista(){
     v.querySelectorAll('[data-ir]').forEach(function(b){ b.hidden = true; });
     if (nivel(pestana) === 'no'){ v.innerHTML = '<div class="tarjeta"><p class="vacio">No tienes acceso a este apartado.</p></div>'; return; }
     if (nivel(pestana) === 'ver') soloVer(v);
+    if (nivel(pestana) === 'resultados') soloVer(v, CAMPOS_RESULTADO);
+    if (perfil() === 'invitado') v.querySelectorAll('[data-accion="exportarPdf"]').forEach(function(b){ b.hidden = true; });
   }
 }
 /* apartado en «solo ver»: se pueden mirar y descargar cosas, pero no cambiar nada */
 const LIBRES_SOLO_VER = '[data-vergrupo],[data-verdoc],[data-bajardoc],[data-accion="exportarPdf"],[data-valores]';
-function soloVer(v){
+const CAMPOS_RESULTADO = '[data-gol],[data-golcruce],[data-ffgol],[data-ffpen],[data-estado]';
+function soloVer(v, libres){
   v.querySelectorAll('.horario, .anadir-crit, .colocar').forEach(function(x){ const s = x.closest('section') || x; s.hidden = true; });
   v.querySelectorAll('.pie-partidos, .barra-acciones .btn--peligro').forEach(function(x){ x.hidden = true; });
-  v.querySelectorAll('input, select, textarea').forEach(function(el){ el.disabled = true; });
+  v.querySelectorAll('input, select, textarea').forEach(function(el){ if (!libres || !el.matches(libres)) el.disabled = true; });
+  if (!libres) v.querySelectorAll('select[data-estado]').forEach(function(x){ x.outerHTML = chapaEstado(x.value); });
+  v.querySelectorAll('.partido__abajo input').forEach(function(i){ if (!i.value || i.classList.contains('pos')) i.closest('label').hidden = true; });
+  v.querySelectorAll('[data-jornada]').forEach(function(x){ x.hidden = true; });
+  v.querySelectorAll('[data-soloeditor]').forEach(function(x){ x.hidden = true; });
   v.querySelectorAll('button').forEach(function(b){ if (!b.matches(LIBRES_SOLO_VER)) b.hidden = true; });
   v.querySelectorAll('.enlace').forEach(function(b){ if (!b.matches(LIBRES_SOLO_VER)) b.hidden = true; });
   v.querySelectorAll('.interruptor').forEach(function(x){ x.hidden = true; });
@@ -1586,6 +1698,35 @@ function valorPropio(id, eq){
 /* ---------- CÁLCULO DE LA CLASIFICACIÓN ---------- */
 function jugado(p){ return p.gl !== null && p.gl !== undefined && p.gl !== '' && p.gv !== null && p.gv !== undefined && p.gv !== ''; }
 
+/* estado del partido: 'sin' (sin comenzar), 'juego' (en juego) o 'fin' (finalizado).
+   Si nadie lo ha puesto a mano: con resultado está finalizado y sin él, sin comenzar. */
+const ESTADOS = { sin:'Sin comenzar', juego:'En juego', fin:'Finalizado' };
+function estadoDe(p){ return ESTADOS[p.estado] ? p.estado : (jugado(p) ? 'fin' : 'sin'); }
+function enJuego(p){ return p.estado === 'juego'; }
+/* con resultado y sin seguir jugándose: solo estos deciden quién pasa de ronda */
+function terminado(p){ return jugado(p) && !enJuego(p); }
+function selectorEstado(p){
+  const e = estadoDe(p);
+  return '<select class="estado estado--' + e + '" data-estado="' + p.id + '" aria-label="Estado del partido">' +
+    ['sin','juego','fin'].map(function(k){ return '<option value="' + k + '"' + (k === e ? ' selected' : '') + '>' + ESTADOS[k] + '</option>'; }).join('') + '</select>';
+}
+function chapaEstado(e){ return '<span class="chapa-estado chapa-estado--' + e + '">' + ESTADOS[e] + '</span>'; }
+function partidoCualquiera(id){
+  return T.datos.partidos.filter(function(p){ return p.id === id; })[0] || (ff() && partidoFFPorId(id)) || cruce(id);
+}
+async function cambiarEstado(id, e){
+  const p = partidoCualquiera(id); if (!p) return;
+  if (e === 'sin'){
+    const hay = [p.gl, p.gv].some(function(x){ return x !== null && x !== undefined && x !== ''; });
+    if (hay && !(await seguro('Este partido ya tiene goles puestos. ¿Borrar el resultado y dejarlo sin comenzar?'))){ repintarQuieto(); return; }
+    p.gl = null; p.gv = null; if ('pl' in p) p.pl = null; if ('pv' in p) p.pv = null;
+    delete p.estado;
+  } else p.estado = e;
+  actualizarFF(); actualizarCuadro(); cambiado(); repintarQuieto();
+}
+/* al escribir goles en un partido que estaba «sin comenzar», deja de estarlo */
+function trasGol(p){ if (p.estado === 'sin') delete p.estado; }
+
 function estadisticas(ids, partidos){
   const r = T.datos.reglas, s = {};
   ids.forEach(function(id){ s[id] = { pj:0, g:0, e:0, p:0, gf:0, gc:0, pts:0 }; });
@@ -1642,8 +1783,8 @@ function clasificacionGrupo(g){
   }
 
   const orden = partir(g.equipos.slice(), 0);
-  const total = partidos.length, jugados = partidos.filter(jugado).length;
-  return { grupo: g, filas: orden.map(function(id){ return Object.assign({ id:id }, general[id]); }), total: total, jugados: jugados };
+  const total = partidos.length, jugados = partidos.filter(terminado).length, vivos = partidos.filter(enJuego).length;
+  return { grupo: g, filas: orden.map(function(id){ return Object.assign({ id:id }, general[id]); }), total: total, jugados: jugados, vivos: vivos };
 }
 
 /* compara a los N+1º de todos los grupos para sacar los mejores */
@@ -1699,7 +1840,7 @@ function tablaHtml(t, pasanMejor, opciones){
 function chapaGrupo(t){
   if (!t.total) return '<span class="chapa">Sin partidos</span>';
   if (t.jugados === t.total) return '<span class="chapa chapa--fin">Terminado</span>';
-  return '<span class="chapa">' + t.jugados + ' de ' + t.total + ' jugados</span>';
+  return '<span class="chapa">' + t.jugados + ' de ' + t.total + ' jugados</span>' + (t.vivos ? ' ' + chapaEstado('juego') : '');
 }
 
 /* ---------- CLASIFICACIÓN ---------- */
@@ -1778,7 +1919,7 @@ function calendarioGrupo(ids, idaVuelta){
 }
 function prepararPartidos(){
   const d = T.datos, viejos = {};
-  d.partidos.forEach(function(p){ if (jugado(p) || p.fecha || p.hora) viejos[p.grupo + '|' + p.local + '|' + p.visitante] = p; });
+  d.partidos.forEach(function(p){ if (jugado(p) || p.fecha || p.hora || p.estado) viejos[p.grupo + '|' + p.local + '|' + p.visitante] = p; });
   const nuevos = [];
   d.grupos.forEach(function(g){
     calendarioGrupo(g.equipos, d.reglas.idaVuelta).forEach(function(p){
@@ -1788,6 +1929,7 @@ function prepararPartidos(){
       if (v){
         if (v.local !== p.local){ np.local = v.local; np.visitante = v.visitante; }
         np.gl = v.gl; np.gv = v.gv; np.fecha = v.fecha || ''; np.hora = v.hora || '';
+        if (v.estado) np.estado = v.estado;
       }
       nuevos.push(np);
     });
@@ -1803,6 +1945,7 @@ function vistaPartidos(){
   }
   let html = '';
   const cambiados = gruposCambiados();
+  if (!d.partidos.length && nivel('partidos') !== 'editar') return '<div class="tarjeta"><p class="vacio">Todavía no hay partidos puestos.</p></div>';
   if (!d.partidos.length && !d.manual){
     return pasos() + '<section class="tarjeta"><div class="tarjeta__cuerpo" style="text-align:center;padding:34px 20px">' +
       '<p style="margin:0 0 6px;font-family:var(--serif);font-size:22px">Prepara los partidos de los grupos</p>' +
@@ -1812,7 +1955,7 @@ function vistaPartidos(){
       '<button class="btn" data-accion="partidosAMano">Los pongo yo a mano</button></div>' +
       '<p class="nota-peq" style="margin:14px 0 0">«A mano»: añades cada partido y eliges en los desplegables qué equipo juega contra cuál.</p></div></section>';
   }
-  if (cambiados.length && !d.manual){
+  if (cambiados.length && !d.manual && nivel('partidos') === 'editar'){
     html += '<p class="aviso">Los equipos de ' + cambiados.map(function(g){ return escapar(g.nombre); }).join(', ') +
       ' han cambiado desde que se prepararon los partidos. <button class="enlace" data-accion="prepararPartidos">Ponerlos al día</button> (los resultados ya puestos se conservan).</p>';
   }
@@ -1824,7 +1967,7 @@ function vistaPartidos(){
     '<div class="chips" role="group" aria-label="Qué partidos ver">' +
       '<button data-vergrupo="' + TODOS + '" aria-pressed="' + todos + '">Todos · horario</button>' +
       d.grupos.map(function(x){
-        const n = d.partidos.filter(function(p){ return p.grupo === x.id; }), j = n.filter(jugado).length;
+        const n = d.partidos.filter(function(p){ return p.grupo === x.id; }), j = n.filter(terminado).length;
         return '<button data-vergrupo="' + x.id + '" aria-pressed="' + (!todos && x.id === g.id) + '">' + escapar(x.nombre) + ' · <span data-cuentagrupo="' + x.id + '">' + j + '/' + n.length + '</span></button>';
       }).join('') + '</div>' +
     '<button class="btn btn--mini" data-accion="rehacerPartidos">Que la app prepare todos los partidos</button></div>';
@@ -1835,7 +1978,7 @@ function vistaPartidos(){
   const jornadas = Array.from(new Set(LISTA_VISTA.map(function(p){ return p.jornada; })));
   const maxJ = Math.max.apply(null, jornadas.concat([1]));
   html += '<div class="partidos-grupo"><section class="tarjeta"><div class="tarjeta__cab"><h2>Partidos · ' + escapar(g.nombre) + '</h2>' +
-    '<span class="cuenta">Pon el orden (Nº o flechas), el día y la hora de cada partido</span></div>' +
+    '<span class="cuenta" data-soloeditor>Pon el orden (Nº o flechas), el día y la hora de cada partido</span></div>' +
     (LISTA_VISTA.length ? jornadas.map(function(j){
       return '<div class="jornada"><h3>Jornada ' + j + '</h3>' + LISTA_VISTA.filter(function(p){ return p.jornada === j; }).map(function(p){
         const k = LISTA_VISTA.indexOf(p);
@@ -1899,7 +2042,7 @@ function filaPartido(p, o){
     '<span class="marcador"><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-gol="' + p.id + '" data-lado="gl" value="' + (p.gl == null ? '' : p.gl) + '" aria-label="Goles de ' + escapar(equipo(p.local).nombre) + '">' +
     '<span>–</span><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-gol="' + p.id + '" data-lado="gv" value="' + (p.gv == null ? '' : p.gv) + '" aria-label="Goles de ' + escapar(equipo(p.visitante).nombre) + '"></span>' +
     '<span class="equipo-celda">' + (p.visitante ? escudo(equipo(p.visitante), 28) : '') + selectorEquipo(p, 'visitante') + '</span></div>' +
-    '<div class="partido__abajo">' + (o.numero ? '<label title="Escribe en qué lugar quieres este partido">Nº <input type="number" inputmode="numeric" class="pos" min="1" max="' + LISTA_VISTA.length + '" data-posicion="' + p.id + '" value="' + o.numero + '" aria-label="Orden del partido"></label>' : '') +
+    '<div class="partido__abajo">' + selectorEstado(p) + (o.numero ? '<label title="Escribe en qué lugar quieres este partido">Nº <input type="number" inputmode="numeric" class="pos" min="1" max="' + LISTA_VISTA.length + '" data-posicion="' + p.id + '" value="' + o.numero + '" aria-label="Orden del partido"></label>' : '') +
       '<label>Día <input type="date" data-fecha="' + p.id + '" value="' + (p.fecha || '') + '"></label>' +
       '<label>Hora <input type="time" data-hora="' + p.id + '" value="' + (p.hora || '') + '" step="300"></label>' +
       (o.extra || '') +
@@ -1928,7 +2071,7 @@ function vistaHorario(){
     '</div><p class="nota-peq" style="margin-top:10px">Pone el día y la hora a todos los partidos según el orden de abajo. Con 2 campos, los partidos 1 y 2 van a la misma hora, los 3 y 4 a la siguiente, y así. Luego puedes cambiar cualquiera a mano.</p></div></section>';
 
   html += '<section class="tarjeta"><div class="tarjeta__cab"><h2>Orden de todos los partidos</h2>' +
-    '<span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="cuenta">Escribe el Nº de cada partido o usa las flechas</span>' +
+    '<span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="cuenta" data-soloeditor>Escribe el Nº de cada partido o usa las flechas</span>' +
     (conDia ? '<button class="btn btn--mini" data-accion="ordenarPorHora">Ordenar por día y hora</button>' : '') +
     '<button class="btn btn--mini btn--solido" data-accion="exportarPdf">Exportar en PDF</button></span></div>';
   let diaAnterior = null, abierto = false;
@@ -2248,14 +2391,17 @@ function enganchar(v){
   v.querySelectorAll('[data-vergrupo]').forEach(function(b){
     b.addEventListener('click', function(){ grupoPartidos = b.dataset.vergrupo; pintarVista(); });
   });
+  v.querySelectorAll('select[data-estado]').forEach(function(x){ x.addEventListener('change', function(){ cambiarEstado(x.dataset.estado, x.value); }); });
   v.querySelectorAll('[data-gol]').forEach(function(i){
     i.addEventListener('input', function(){
       const p = T.datos.partidos.filter(function(x){ return x.id === i.dataset.gol; })[0];
       let n = i.value === '' ? null : Math.max(0, Math.min(99, Math.round(Number(i.value))));
       if (n !== null && isNaN(n)) n = null;
-      p[i.dataset.lado] = n;
+      p[i.dataset.lado] = n; trasGol(p);
       const pareja = v.querySelectorAll('[data-gol="' + p.id + '"]');
       pareja.forEach(function(x){ x.classList.toggle('lleno', jugado(p)); });
+      const se = v.querySelector('select[data-estado="' + p.id + '"]'), e = estadoDe(p);
+      if (se){ se.value = e; se.className = 'estado estado--' + e; }
       cambiado(); pintarTablaViva();
     });
     i.addEventListener('keydown', function(e){
@@ -2326,7 +2472,7 @@ function colocarClasificados(){
   });
 }
 function ganadorCruce(p){
-  if (!p.local || !p.visitante || !jugado(p)) return null;
+  if (!p.local || !p.visitante || !terminado(p)) return null;
   if (Number(p.gl) !== Number(p.gv)) return Number(p.gl) > Number(p.gv) ? 'local' : 'visitante';
   if (p.pl == null || p.pv == null || Number(p.pl) === Number(p.pv)) return null;
   return Number(p.pl) > Number(p.pv) ? 'local' : 'visitante';
@@ -2379,7 +2525,7 @@ function filaCruce(x, num, clasif){
     '<span>–</span><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-golcruce="' + p.id + '" data-lado="gv" value="' + (p.gv == null ? '' : p.gv) + '" aria-label="Goles equipo 2"></span>' +
     lado('visitante') + '</div>' +
     (empate ? '<div class="penaltis">Penaltis <input type="number" inputmode="numeric" min="0" max="99" data-golcruce="' + p.id + '" data-lado="pl" value="' + (p.pl == null ? '' : p.pl) + '" aria-label="Penaltis equipo 1"> – <input type="number" inputmode="numeric" min="0" max="99" data-golcruce="' + p.id + '" data-lado="pv" value="' + (p.pv == null ? '' : p.pv) + '" aria-label="Penaltis equipo 2"></div>' : '') +
-    '<div class="partido__abajo">' +
+    '<div class="partido__abajo">' + selectorEstado(p) +
       '<label title="Orden en el horario de la fase final">Nº <input type="number" inputmode="numeric" class="pos" min="1" data-poscruce="' + p.id + '" value="' + num + '" aria-label="Orden del cruce"></label>' +
       '<label>Día <input type="date" data-fechacruce="' + p.id + '" value="' + (p.fecha || '') + '"></label>' +
       '<label>Hora <input type="time" data-horacruce="' + p.id + '" value="' + (p.hora || '') + '" step="300"></label>' +
@@ -2389,6 +2535,7 @@ function filaCruce(x, num, clasif){
 function vistaFinal(){
   if (ff()) return vistaLiguillas();
   const d = T.datos, e = cuadro();
+  if (!e && nivel('final') !== 'editar') return '<div class="tarjeta"><p class="vacio">La fase final todavía no está preparada.</p></div>';
   if (!e){
     const total = totalClasificados(); let n = 2; while (n < total && n < 64) n *= 2;
     return '<p class="nota-peq" style="margin:0 0 14px">Elige cómo se juega la fase final.</p><div class="formatos">' + tarjetaCrearLiguillas() +
@@ -2493,7 +2640,7 @@ function engancharFinal(v){
       const p = cruce(i.dataset.golcruce);
       let n = i.value === '' ? null : Math.max(0, Math.min(99, Math.round(Number(i.value))));
       if (n !== null && isNaN(n)) n = null;
-      p[i.dataset.lado] = n;
+      p[i.dataset.lado] = n; trasGol(p);
       if (!(jugado(p) && Number(p.gl) === Number(p.gv))){ p.pl = null; p.pv = null; }
       actualizarCuadro(); cambiado(); repintarQuieto();
     });
@@ -2603,8 +2750,8 @@ function clasificacionLiguilla(l){
     return res;
   }
   const orden = partir(ids.slice(), 0);
-  const total = partidos.length, jugados = partidos.filter(jugado).length;
-  return { filas: orden.map(function(id){ return Object.assign({ id: id }, general[id]); }), total: total, jugados: jugados,
+  const total = partidos.length, jugados = partidos.filter(terminado).length, vivos = partidos.filter(enJuego).length;
+  return { filas: orden.map(function(id){ return Object.assign({ id: id }, general[id]); }), total: total, jugados: jugados, vivos: vivos,
            completo: total > 0 && jugados === total, aPenaltis: aPenaltis, sinDecidir: sinDecidir };
 }
 /* puesto decidido (sin empate pendiente) de un cuadrangular terminado */
@@ -2629,7 +2776,7 @@ function generarPartidosLig(l){
   l.partidos = calendarioGrupo(ids, false).map(function(c){
     const v = viejos[c.local + '|' + c.visitante] || viejos[c.visitante + '|' + c.local];
     const p = partidoFF({ jornada: c.jornada, local: c.local, visitante: c.visitante });
-    if (v){ p.local = v.local; p.visitante = v.visitante; p.gl = v.gl; p.gv = v.gv; p.fecha = v.fecha; p.hora = v.hora; p.id = v.id; }
+    if (v){ p.local = v.local; p.visitante = v.visitante; p.gl = v.gl; p.gv = v.gv; p.fecha = v.fecha; p.hora = v.hora; p.id = v.id; if (v.estado) p.estado = v.estado; }
     return p;
   });
 }
@@ -2664,7 +2811,7 @@ function filaFF(x, num){
     '<span>–</span><input type="number" inputmode="numeric" min="0" max="99" class="' + ll + '" data-ffgol="' + p.id + '" data-lado="gv" value="' + (p.gv == null ? '' : p.gv) + '" aria-label="Goles equipo 2"></span>' +
     lado('visitante') + '</div>' +
     (empate ? '<div class="penaltis">Penaltis <input type="number" inputmode="numeric" min="0" max="99" data-ffgol="' + p.id + '" data-lado="pl" value="' + (p.pl == null ? '' : p.pl) + '"> – <input type="number" inputmode="numeric" min="0" max="99" data-ffgol="' + p.id + '" data-lado="pv" value="' + (p.pv == null ? '' : p.pv) + '"></div>' : '') +
-    '<div class="partido__abajo">' +
+    '<div class="partido__abajo">' + selectorEstado(p) +
       '<label title="Orden en el horario de la fase final">Nº <input type="number" inputmode="numeric" class="pos" min="1" data-ffpos="' + p.id + '" value="' + num + '" aria-label="Orden"></label>' +
       '<label>Día <input type="date" data-fffecha="' + p.id + '" value="' + (p.fecha || '') + '"></label>' +
       '<label>Hora <input type="time" data-ffhora="' + p.id + '" value="' + (p.hora || '') + '" step="300"></label>' +
@@ -2843,7 +2990,7 @@ function engancharLiguillas(v){
       const p = partidoFFPorId(i.dataset.ffgol);
       let n = i.value === '' ? null : Math.max(0, Math.min(99, Math.round(Number(i.value))));
       if (n !== null && isNaN(n)) n = null;
-      p[i.dataset.lado] = n;
+      p[i.dataset.lado] = n; trasGol(p);
       if (!(jugado(p) && Number(p.gl) === Number(p.gv))){ p.pl = null; p.pv = null; }
       tras();
     });
@@ -3255,9 +3402,12 @@ function vistaDiseno(){
     '<div class="fondos-pr">' + catalogoFondos().map(function(fo){ return miniFondo(fo, fo.id === datosPr().fondo, true); }).join('') + '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn--mini" data-accion2="subirFotoPr">＋ Subir una foto de fondo</button>' +
     (Object.keys(datosPr().porPantalla).length ? '<button class="btn btn--mini" data-accion2="quitarPorPantalla">Quitar los fondos propios de cada pantalla</button>' : '') + '</div>' +
-  '</div></section></div>';
+  '</div></section>' +
+  '<section class="tarjeta" style="grid-column:1/-1"><div class="tarjeta__cab"><h2>Música de las pantallas</h2><span class="cuenta">Suena al darle al play</span></div><div class="tarjeta__cuerpo" id="cajaMusica"></div></section>' +
+  '<section class="tarjeta" style="grid-column:1/-1"><div class="tarjeta__cab"><h2>Fotos entre las pantallas</h2><span class="cuenta">Una foto después de cada pantalla, si quieres</span></div><div class="tarjeta__cuerpo" id="cajaFotos"></div></section></div>';
 }
 function engancharDiseno(v){
+  pintarMusica($('cajaMusica')); pintarFotos($('cajaFotos'), ['grupos','final']);
   v.querySelectorAll('[data-fondopr]').forEach(function(b){
     b.addEventListener('click', async function(e){
       if (e.target.dataset.quitarfoto){ e.stopPropagation(); if (await quitarFotoPr(e.target.dataset.quitarfoto)) pintarVista(); return; }
@@ -3365,7 +3515,7 @@ function tablaPr(filas, clase, tam){
         '<td class="' + (dg > 0 ? 'dg-mas' : dg < 0 ? 'dg-menos' : '') + '">' + (dg > 0 ? '+' : '') + dg + '</td></tr>';
     }).join('') + '</tbody></table>';
 }
-function estadoTxt(t){ return !t.total ? 'Sin partidos' : t.jugados === t.total ? 'Terminado' : t.jugados + ' de ' + t.total + ' partidos jugados'; }
+function estadoTxt(t){ return !t.total ? 'Sin partidos' : t.jugados === t.total ? 'Terminado' : t.jugados + ' de ' + t.total + ' partidos jugados' + (t.vivos ? ' · ' + t.vivos + ' en juego' : ''); }
 
 /* las pantallas de cada modo (se vuelven a montar en cada vuelta, con los datos al día) */
 function pantallasGrupos(){
@@ -3432,7 +3582,7 @@ function pantallasPartidosYTabla(lista, titulo, sub, partidos, filas, clase, ley
 }
 function partidoPr(p, txtL, txtV, tam){
   const j = jugado(p), pen = j && p.pl != null && p.pv != null && Number(p.gl) === Number(p.gv) ? ' <small style="font-weight:600;opacity:.8">(' + p.pl + '-' + p.pv + ' p.)</small>' : '';
-  return '<div class="pr-partido' + (j ? ' hecho' : '') + '"><span class="cuando">' + (escapar(cuandoPr(p)) || '—') + '</span>' +
+  return '<div class="pr-partido' + (j ? ' hecho' : '') + '"><span class="cuando">' + (enJuego(p) ? '<span class="pr-vivo">En juego</span>' : (escapar(cuandoPr(p)) || (estadoDe(p) === 'fin' ? '' : '—')) + (estadoDe(p) === 'fin' ? '<span class="pr-hecho" style="display:block">Finalizado</span>' : '')) + '</span>' +
     '<span class="pr-eq local">' + (p.local ? escudo(equipo(p.local), tam) : '') + '<span class="n">' + escapar(p.local ? equipo(p.local).nombre : (txtL || 'Por decidir')) + '</span></span>' +
     '<span class="res' + (j ? '' : ' pend') + '">' + (j ? p.gl + ' - ' + p.gv : 'vs') + '</span>' +
     '<span class="pr-eq">' + (p.visitante ? escudo(equipo(p.visitante), tam) : '') + '<span class="n">' + escapar(p.visitante ? equipo(p.visitante).nombre : (txtV || 'Por decidir')) + '</span></span></div>' + (pen ? '<div style="text-align:center;margin-top:-.6vh;font-size:.8em">' + pen + '</div>' : '');
@@ -3443,7 +3593,7 @@ function cruceGrande(p, txtL, txtV){
   return '<div class="pr-cruce">' + lado('local', txtL) +
     '<div><div class="marcador-grande' + (j ? '' : ' pend') + '">' + (j ? p.gl + ' - ' + p.gv : 'vs') + '</div>' +
     (j && p.pl != null && p.pv != null && Number(p.gl) === Number(p.gv) ? '<div class="pr-cuando">Penaltis ' + p.pl + ' - ' + p.pv + '</div>' : '') + '</div>' +
-    lado('visitante', txtV) + '</div>' + (cuandoPr(p) ? '<div class="pr-cuando">' + escapar(cuandoPr(p)) + '</div>' : '');
+    lado('visitante', txtV) + '</div>' + (enJuego(p) ? '<div class="pr-cuando"><span class="pr-vivo">En juego</span></div>' : estadoDe(p) === 'fin' ? '<div class="pr-cuando pr-hecho">Finalizado</div>' : '') + (cuandoPr(p) ? '<div class="pr-cuando">' + escapar(cuandoPr(p)) + '</div>' : '');
 }
 function pantallasFinal(){
   const lista = [], f = ff(), e = cuadro(), tam = Math.max(18, Math.round(tamEscudoPr() * .75));
@@ -3517,12 +3667,16 @@ const FONDOS_PR = [
   { id:'oscuro',  nombre:'Oscuro',           velo:0,   css: function(){ return 'linear-gradient(160deg,#16252e,#0b141a)'; } }
 ];
 const MAX_FOTOS_PR = 8;
+const SEG_FOTO = [5, 8, 10, 15, 20, 30, 0];
 function datosPr(){
   const p = T.datos.proyeccion = (T.datos.proyeccion && typeof T.datos.proyeccion === 'object') ? T.datos.proyeccion : {};
   if (!p.fondo) p.fondo = 'cesped';
   if (!p.porPantalla || typeof p.porPantalla !== 'object') p.porPantalla = {};
   if (!Array.isArray(p.fotos)) p.fotos = [];
   p.fotos = p.fotos.filter(function(x){ return x && x.id && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x.dato || ''); });
+  if (!p.entre || typeof p.entre !== 'object' || Array.isArray(p.entre)) p.entre = {};   // pantalla → id de la foto que sale después
+  if (!Array.isArray(p.canciones)) p.canciones = [];
+  if (SEG_FOTO.indexOf(Number(p.segFoto)) < 0) p.segFoto = 10;                          // 0 = lo mismo que las demás pantallas
   return p;
 }
 /* todos los fondos que se pueden elegir: los de fútbol, el del apartado Diseño (si hay) y las fotos subidas */
@@ -3577,7 +3731,7 @@ function abrirPanelFondo(){
   clearTimeout(PR.temporizador); PR.pausa = true;
   pintarPanelFondo(); $('prPanel').hidden = false;
 }
-function cerrarPanelFondo(){ $('prPanel').hidden = true; PR.pausa = false; programarSiguiente(); }
+function cerrarPanelFondo(){ $('prPanel').hidden = true; $('prPanel').innerHTML = ''; PR.pausa = false; pintarPantalla(); programarSiguiente(); }
 function pintarPanelFondo(){
   const p = datosPr(), pant = PR.lista[PR.k], propio = pant && pant.llave ? p.porPantalla[pant.llave] : null;
   const actual = fondoDe(pant && pant.llave).id;
@@ -3611,52 +3765,356 @@ function pintarPanelFondo(){
   $('prListo').addEventListener('click', cerrarPanelFondo);
 }
 
+/* ---------- MÚSICA de las pantallas: canciones de la app (/videos/musica) y canciones subidas ---------- */
+const CANCIONES_APP = [
+  { id:'app:calentamiento',   nombre:'Calentamiento · con energía' },
+  { id:'app:a-por-ellos',     nombre:'A por ellos · rock con guitarras' },
+  { id:'app:gran-final',      nombre:'Gran final · épica' },
+  { id:'app:buen-rollo',      nombre:'Buen rollo · alegre' },
+  { id:'app:vestuario',       nombre:'Vestuario · hip hop' },
+  { id:'app:tarde-tranquila', nombre:'Tarde tranquila · relajada' }
+];
+let CANCIONES = [];            // las subidas a este torneo: { id, nombre, partes, tamano }
+const URLS_CANCION = {}, URLS_FOTO = {};
+const MU = { audio: new Audio(), actual:null, turno:0, fallos:0, aviso:'', cargando:false };
+const SILENCIO = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+MU.audio.preload = 'auto';
+try{ const v = localStorage.getItem('torneos_volumen'); MU.audio.volume = v === null ? .7 : Math.max(0, Math.min(1, Number(v) || 0)); }catch(e){ MU.audio.volume = .7; }
+function todasLasCanciones(){ return CANCIONES.map(function(c){ return { id:'sub:' + c.id, nombre:c.nombre, sub:c }; }).concat(CANCIONES_APP); }
+function cancionesPuestas(){ const p = datosPr(); return todasLasCanciones().filter(function(c){ return p.canciones.indexOf(c.id) >= 0; }); }
+function sonando(){ return !!MU.actual && !MU.audio.paused; }
+/* las canciones subidas se guardan también en el navegador, para no bajarlas cada vez */
+async function urlCancion(c){
+  if (!c.sub) return '/videos/musica/' + c.id.slice(4) + '.mp3';
+  if (URLS_CANCION[c.id]) return URLS_CANCION[c.id];
+  const llave = '/torneos/_cancion/' + c.sub.id;
+  let almacen = null, blob = null;
+  try{ almacen = await caches.open('torneos-musica'); const g = await almacen.match(llave); if (g) blob = await g.blob(); }catch(e){}
+  if (!blob){
+    const trozos = []; let tipo = 'audio/mpeg';
+    for (let n = 0; n < c.sub.partes; n++){
+      const r = await fetch('/api/torneos?cancion=' + c.sub.id + '&parte=' + n, { headers: { 'Authorization': 'Bearer ' + leerPase() } });
+      if (!r.ok) throw new Error('No se ha podido bajar la canción.');
+      tipo = r.headers.get('Content-Type') || tipo; trozos.push(await r.blob());
+    }
+    blob = new Blob(trozos, { type: tipo });
+    try{ if (almacen) await almacen.put(llave, new Response(blob, { headers: { 'Content-Type': tipo } })); }catch(e){}
+  }
+  return (URLS_CANCION[c.id] = URL.createObjectURL(blob));
+}
+async function tocar(c){
+  const turno = ++MU.turno;
+  MU.actual = c.id; MU.cargando = true; MU.aviso = ''; refrescarMusica();
+  try{
+    const url = await urlCancion(c);
+    if (turno !== MU.turno) return;
+    MU.audio.src = url;
+    await MU.audio.play();
+    if (turno !== MU.turno) return;
+    MU.fallos = 0; MU.cargando = false; refrescarMusica();
+  }catch(e){
+    if (turno !== MU.turno) return;
+    MU.cargando = false;
+    if (e && e.name === 'NotAllowedError'){ MU.aviso = 'El navegador ha parado la música. Pulsa «Poner música».'; refrescarMusica(); return; }
+    MU.aviso = 'No se ha podido poner «' + c.nombre + '».'; MU.fallos++;
+    const l = cancionesPuestas();
+    if (MU.fallos < l.length) siguienteCancion(); else { MU.actual = null; refrescarMusica(); }
+  }
+}
+function siguienteCancion(){
+  const l = cancionesPuestas(); if (!l.length){ pararMusica(); return; }
+  const k = l.findIndex(function(c){ return c.id === MU.actual; });
+  tocar(l[(k + 1) % l.length]);
+}
+function alternarMusica(){
+  if (sonando() || MU.cargando){ MU.turno++; MU.cargando = false; MU.audio.pause(); refrescarMusica(); return; }
+  const c = todasLasCanciones().filter(function(x){ return x.id === MU.actual; })[0];
+  if (c && MU.audio.currentTime > 0 && !MU.audio.ended){ MU.audio.play().catch(function(){}); return; }
+  const l = cancionesPuestas(); MU.fallos = 0;
+  if (c || l.length) tocar(c || l[0]);
+}
+function pararMusica(){ MU.turno++; MU.actual = null; MU.cargando = false; MU.audio.pause(); MU.audio.removeAttribute('src'); refrescarMusica(); }
+MU.audio.addEventListener('ended', function(){ if (MU.actual && !/^data:/.test(MU.audio.currentSrc)) siguienteCancion(); });
+MU.audio.addEventListener('play', function(){ refrescarMusica(); });
+MU.audio.addEventListener('pause', function(){ refrescarMusica(); });
+function olvidarMedios(){
+  pararMusica(); ARCHIVOS = []; CANCIONES = [];
+  [URLS_CANCION, URLS_FOTO].forEach(function(m){ Object.keys(m).forEach(function(k){ URL.revokeObjectURL(m[k]); delete m[k]; }); });
+  Object.keys(cacheDocs).forEach(function(k){ delete cacheDocs[k]; });
+  try{ caches.delete('torneos-musica').catch(function(){}); }catch(e){}
+}
+/* pone al día los botones y la canción que suena, sin volver a pintar todo */
+function refrescarMusica(){
+  $('prMusica').textContent = sonando() ? '🎵 Sonando' : '🎵 Música';
+  document.querySelectorAll('[data-mucaja]').forEach(function(caja){
+    const l = T ? cancionesPuestas() : [];
+    const b = caja.querySelector('[data-mu="alternar"]'); if (!b) return;
+    b.textContent = MU.cargando ? 'Cargando…' : sonando() ? '⏸ Parar música' : '▶ Poner música';
+    b.disabled = !MU.actual && !l.length;
+    caja.querySelector('[data-mu="siguiente"]').disabled = l.length < 2;
+    caja.querySelector('[data-mu="aviso"]').textContent = MU.aviso;
+    caja.querySelectorAll('li[data-cancion]').forEach(function(li){ li.classList.toggle('suena', li.dataset.cancion === MU.actual && sonando()); });
+  });
+}
+function pintarMusica(caja){
+  if (!caja) return;
+  const p = datosPr(), edita = nivel('diseno') === 'editar';
+  caja.dataset.mucaja = '1';
+  caja.innerHTML = '<div class="pm-fila"><button type="button" class="pm-btn" data-mu="alternar"></button>' +
+      '<button type="button" class="pm-btn" data-mu="siguiente">⏭ Otra</button>' +
+      '<label class="pm-fila" style="font-size:13.5px">Volumen <input type="range" min="0" max="100" step="5" data-mu="volumen" value="' + Math.round(MU.audio.volume * 100) + '"></label></div>' +
+    '<p class="pm-aviso" data-mu="aviso" role="status"></p>' +
+    '<ul class="pm-lista">' + todasLasCanciones().map(function(c){
+      return '<li data-cancion="' + c.id + '">' +
+        (edita ? '<label><input type="checkbox" data-mupon="' + c.id + '"' + (p.canciones.indexOf(c.id) >= 0 ? ' checked' : '') + '><span class="n">' + escapar(c.nombre) + '</span></label>' : '<span class="n">' + escapar(c.nombre) + '</span>') +
+        (edita && c.sub ? '<button type="button" class="pm-quitar" data-muquitar="' + c.sub.id + '">Eliminar</button>' : '') +
+        '<button type="button" class="pm-btn" data-mutocar="' + c.id + '" aria-label="Escuchar ' + escapar(c.nombre) + '">▶</button></li>';
+    }).join('') + '</ul>' +
+    (edita ? '<div class="pm-fila"><button type="button" class="pm-btn" data-mu="subir">＋ Subir canciones</button><span class="pm-nota">MP3, M4A, WAV u OGG, hasta 15 MB cada una.</span></div>' +
+      '<p class="pm-nota" style="margin-top:10px">Marca las canciones que quieras. Al darle al play empiezan solas, una detrás de otra, y vuelven a empezar.</p>' : '');
+  const q = function(n){ return caja.querySelector('[data-mu="' + n + '"]'); };
+  q('alternar').addEventListener('click', alternarMusica);
+  q('siguiente').addEventListener('click', function(){ MU.fallos = 0; siguienteCancion(); });
+  q('volumen').addEventListener('input', function(){ MU.audio.volume = Number(this.value) / 100; try{ localStorage.setItem('torneos_volumen', String(MU.audio.volume)); }catch(e){} });
+  caja.querySelectorAll('[data-mutocar]').forEach(function(b){
+    b.addEventListener('click', function(){ MU.fallos = 0; tocar(todasLasCanciones().filter(function(c){ return c.id === b.dataset.mutocar; })[0]); });
+  });
+  caja.querySelectorAll('[data-mupon]').forEach(function(x){
+    x.addEventListener('change', function(){
+      const d = datosPr(); d.canciones = d.canciones.filter(function(id){ return id !== x.dataset.mupon; });
+      if (x.checked) d.canciones.push(x.dataset.mupon);
+      cambiado(); refrescarMusica();
+    });
+  });
+  caja.querySelectorAll('[data-muquitar]').forEach(function(b){
+    b.addEventListener('click', async function(){
+      const c = CANCIONES.filter(function(x){ return String(x.id) === b.dataset.muquitar; })[0];
+      if (!c || !(await seguro('¿Eliminar la canción «' + c.nombre + '» de este torneo?'))) return;
+      try{
+        const d = await api('/api/torneos?cancion=' + c.id, 'DELETE');
+        if (MU.actual === 'sub:' + c.id) pararMusica();
+        CANCIONES = d.canciones; const p2 = datosPr(); p2.canciones = p2.canciones.filter(function(id){ return id !== 'sub:' + c.id; });
+        try{ (await caches.open('torneos-musica')).delete('/torneos/_cancion/' + c.id); }catch(e){}
+        cambiado(); pintarMusica(caja);
+      }catch(e){ alert(e.message); }
+    });
+  });
+  if (q('subir')) q('subir').addEventListener('click', function(){
+    elegirArchivos('audio/*,.mp3,.m4a,.wav,.ogg', async function(archivos){
+      const torneo = T.id; q('subir').disabled = true; const fallos = [];
+      for (let k = 0; k < archivos.length; k++){
+        try{
+          await subirCancion(archivos[k], torneo, function(pc){ const a = q('aviso'); if (a) a.textContent = 'Subiendo «' + archivos[k].name + '»' + (archivos.length > 1 ? ' (' + (k + 1) + ' de ' + archivos.length + ')' : '') + '… ' + pc + '%'; });
+        }catch(e){ fallos.push(archivos[k].name + ': ' + e.message); }
+      }
+      if (!T || T.id !== torneo) return;
+      pintarMusica(caja); MU.aviso = ''; refrescarMusica();
+      if (fallos.length) alert('No se han podido subir:\n' + fallos.join('\n'));
+    });
+  });
+  refrescarMusica();
+}
+function elegirArchivos(tipos, alElegir, uno){
+  const i = document.createElement('input'); i.type = 'file'; i.accept = tipos; i.multiple = !uno;
+  i.addEventListener('change', function(){ const l = Array.from(i.files); if (l.length) alElegir(l); });
+  i.click();
+}
+async function enviarBytes(ruta, cuerpo){
+  let r;
+  try{ r = await fetch(ruta, { method:'POST', headers: { 'Content-Type':'application/octet-stream', 'Authorization':'Bearer ' + leerPase() }, body: cuerpo }); }
+  catch(e){ throw new Error('No hay conexión con el servidor. Comprueba internet y vuelve a probar.'); }
+  let d = {}; try{ d = await r.json(); }catch(e){}
+  if (r.status === 401){ cerrarSesion(); throw new Error('Hay que volver a entrar.'); }
+  if (!r.ok) throw new Error(d.error || 'No se ha podido subir.');
+  return d;
+}
+async function subirCancion(archivo, torneo, avisa){
+  if (archivo.size > 15 * 1024 * 1024) throw new Error('pasa de 15 MB.');
+  if (!archivo.size) throw new Error('está vacía.');
+  const TROZO = 3.5 * 1024 * 1024, partes = Math.ceil(archivo.size / TROZO);
+  let id = 'nueva', d = null;
+  avisa(0);
+  for (let n = 0; n < partes; n++){
+    d = await enviarBytes('/api/torneos?cancion=' + id + '&torneo=' + torneo + '&partes=' + partes + '&parte=' + n + '&nombre=' + encodeURIComponent(archivo.name), archivo.slice(n * TROZO, (n + 1) * TROZO));
+    id = d.id; avisa(Math.round((n + 1) / partes * 100));
+  }
+  if (!T || T.id !== torneo) return;
+  CANCIONES = d.canciones; datosPr().canciones.push('sub:' + id); cambiado();
+}
+
+/* ---------- FOTOS entre pantallas: después de cada pantalla puede salir una foto ---------- */
+function urlFoto(id){
+  if (URLS_FOTO[id]) return Promise.resolve(URLS_FOTO[id]);
+  return traerDocumento(id).then(function(b){ return URLS_FOTO[id] || (URLS_FOTO[id] = URL.createObjectURL(new Blob([b]))); });
+}
+function fotoDe(clave){ const id = datosPr().entre[clave]; return id && ARCHIVOS.some(function(a){ return a.tipo === 'foto' && String(a.id) === String(id); }) ? id : null; }
+/* las pantallas de un modo, cada una con su clave; dos seguidas del mismo grupo llevan clave distinta */
+function pantallasDe(modo){
+  if (modo === 'final' && !ff() && !cuadro()) return PR.modo === 'final' ? pantallasFinal() : [];
+  const veces = {};
+  return (modo === 'grupos' ? pantallasGrupos() : pantallasFinal()).map(function(p){
+    const n = veces[p.llave] = (veces[p.llave] || 0) + 1;
+    p.clave = p.llave + (n > 1 ? '#' + n : ''); p.vez = n; return p;
+  });
+}
+function conFotos(lista){
+  const res = [];
+  lista.forEach(function(p){ res.push(p); const f = p.clave && fotoDe(p.clave); if (f) res.push({ foto: f, titulo:'Foto' }); });
+  return res;
+}
+function htmlFoto(id){
+  urlFoto(id).then(function(u){
+    const c = document.querySelector('#prCuerpo .pr-foto[data-foto="' + id + '"]');
+    if (c && !c.firstChild) c.innerHTML = '<img class="difusa" alt="" src="' + u + '"><img alt="" src="' + u + '">';
+  }).catch(function(){});
+  return '<div class="pr-foto" data-foto="' + id + '"></div>';
+}
+async function subirFotoEntre(archivo, torneo){
+  if (!/^image\//.test(archivo.type) && !/\.(jpe?g|png|webp|heic)$/i.test(archivo.name)) throw new Error('no es una foto.');
+  const url = URL.createObjectURL(archivo), img = new Image();
+  try{
+    await new Promise(function(ok, mal){ img.onload = ok; img.onerror = function(){ mal(new Error('este navegador no puede leerla. Prueba con JPG o PNG.')); }; img.src = url; });
+    const esc = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * esc)); c.height = Math.max(1, Math.round(img.naturalHeight * esc));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(function(ok){ c.toBlob(ok, 'image/jpeg', .84); });
+    if (!blob) throw new Error('no se ha podido preparar.');
+    const d = await enviarBytes('/api/torneos?torneo=' + torneo + '&tipo=foto&nombre=' + encodeURIComponent(archivo.name), blob);
+    if (T && T.id === torneo) ARCHIVOS = d.archivos;
+    return d.id;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function borrarFotoSiSobra(id){
+  const e = datosPr().entre;
+  if (!id || Object.keys(e).some(function(k){ return String(e[k]) === String(id); })) return;
+  await guardarYa();
+  try{ ARCHIVOS = (await api('/api/torneos?archivo=' + id, 'DELETE')).archivos; }catch(x){}
+  delete cacheDocs[id]; if (URLS_FOTO[id]){ URL.revokeObjectURL(URLS_FOTO[id]); delete URLS_FOTO[id]; }
+}
+function pintarFotos(caja, modos){
+  if (!caja) return;
+  const p = datosPr(), huecos = [];
+  let html = '<p class="pm-nota">La foto sale entera, a pantalla completa, justo después de la pantalla en la que la pongas.</p>';
+  modos.forEach(function(m){
+    const l = pantallasDe(m).filter(function(x){ return x.clave; });
+    html += '<p class="pm-titulo">' + (m === 'grupos' ? 'Clasificaciones grupos' : 'Fase final') + '</p>';
+    if (!l.length){ html += '<p class="pm-nota">La fase final todavía no está preparada.</p>'; return; }
+    html += '<div class="pm-fotos">' + l.map(function(x){
+      huecos.push(x.clave); const f = fotoDe(x.clave);
+      return '<div class="pm-foto"><span>Después de <b>' + escapar(x.titulo) + '</b>' + (x.vez > 1 ? ' (parte ' + x.vez + ')' : '') + '</span>' +
+        '<button type="button" class="hueco-foto" data-ponfoto="' + escapar(x.clave) + '"' + (f ? ' data-verfoto="' + f + '" aria-label="Cambiar la foto"' : '') + '>' + (f ? 'Cargando…' : '＋ Poner foto') + '</button>' +
+        (f ? '<span><button type="button" class="pm-quitar" data-ponfoto="' + escapar(x.clave) + '">Cambiar</button> <button type="button" class="pm-quitar" data-sacafoto="' + escapar(x.clave) + '">Quitar</button></span>' : '') + '</div>';
+    }).join('') + '</div>';
+  });
+  html += '<div class="pm-fila"><button type="button" class="pm-btn" data-varias>＋ Subir varias fotos a la vez</button>' +
+    '<label class="pm-fila" style="font-size:13.5px">Cada foto se ve <select data-segfoto style="font:inherit;color:#111;background:#fff;border-radius:6px;padding:5px 8px">' +
+    SEG_FOTO.map(function(n){ return '<option value="' + n + '"' + (n === Number(p.segFoto) ? ' selected' : '') + '>' + (n ? n + ' segundos' : 'como las pantallas') + '</option>'; }).join('') + '</select></label></div>' +
+    '<p class="pm-nota" style="margin-top:8px">Si subes varias a la vez, se reparten en orden por los huecos que estén vacíos.</p><p class="pm-aviso" data-fotoaviso role="status"></p>';
+  caja.innerHTML = html;
+  caja.querySelectorAll('[data-verfoto]').forEach(function(b){
+    urlFoto(b.dataset.verfoto).then(function(u){ b.innerHTML = '<img alt="" src="' + u + '">'; }).catch(function(){ b.textContent = 'No se puede ver'; });
+  });
+  const subir = async function(archivos, claves){
+    const torneo = T.id, fallos = [];
+    caja.querySelectorAll('button').forEach(function(b){ b.disabled = true; });
+    for (let k = 0; k < archivos.length; k++){
+      const a = caja.querySelector('[data-fotoaviso]'); if (a) a.textContent = 'Subiendo foto ' + (k + 1) + ' de ' + archivos.length + '…';
+      try{
+        const id = await subirFotoEntre(archivos[k], torneo);
+        if (!T || T.id !== torneo) return;
+        const d = datosPr(), vieja = d.entre[claves[k]]; d.entre[claves[k]] = id; cambiado();
+        if (vieja) await borrarFotoSiSobra(vieja);
+      }catch(e){ fallos.push(archivos[k].name + ': ' + e.message); }
+    }
+    if (!T || T.id !== torneo) return;
+    pintarFotos(caja, modos);
+    if (fallos.length) alert('No se han podido subir:\n' + fallos.join('\n'));
+  };
+  caja.querySelectorAll('[data-ponfoto]').forEach(function(b){
+    b.addEventListener('click', function(){ elegirArchivos('image/*', function(l){ subir(l.slice(0, 1), [b.dataset.ponfoto]); }, true); });
+  });
+  caja.querySelector('[data-varias]').addEventListener('click', function(){
+    const libres = huecos.filter(function(c){ return !fotoDe(c); });
+    if (!libres.length){ alert('Todas las pantallas tienen ya su foto. Cambia o quita alguna.'); return; }
+    elegirArchivos('image/*', function(l){
+      if (l.length > libres.length) alert('Has elegido ' + l.length + ' fotos y quedan ' + libres.length + ' huecos. Se suben las ' + libres.length + ' primeras.');
+      subir(l.slice(0, libres.length), libres);
+    });
+  });
+  caja.querySelectorAll('[data-sacafoto]').forEach(function(b){
+    b.addEventListener('click', async function(){
+      if (!(await seguro('¿Quitar esta foto?'))) return;
+      const d = datosPr(), id = d.entre[b.dataset.sacafoto]; delete d.entre[b.dataset.sacafoto]; cambiado();
+      await borrarFotoSiSobra(id); pintarFotos(caja, modos);
+    });
+  });
+  caja.querySelector('[data-segfoto]').addEventListener('change', function(){ datosPr().segFoto = Number(this.value); cambiado(); });
+}
+
+/* panel de la proyección: 'fondo', 'musica' o 'fotos' */
+function abrirPanel(cual){
+  if (!$('prPanel').hidden && PR.panel === cual){ cerrarPanelFondo(); return; }
+  PR.panel = cual;
+  if (cual === 'fondo'){ abrirPanelFondo(); return; }
+  clearTimeout(PR.temporizador); PR.pausa = true;
+  const pn = $('prPanel');
+  pn.innerHTML = '<h3>' + (cual === 'musica' ? 'Música' : 'Fotos entre las pantallas') + '</h3><div></div><div class="pie"><span></span><button type="button" class="listo">Listo</button></div>';
+  pn.querySelector('.listo').addEventListener('click', cerrarPanelFondo);
+  if (cual === 'musica') pintarMusica(pn.children[1]); else pintarFotos(pn.children[1], [PR.modo]);
+  pn.hidden = false;
+}
+
 function pintarPantalla(){
   if (!PR.modo || !T) return;
-  PR.lista = PR.modo === 'grupos' ? pantallasGrupos() : pantallasFinal();
+  PR.lista = conFotos(pantallasDe(PR.modo));
   if (PR.k >= PR.lista.length) PR.k = 0;
   if (PR.k < 0) PR.k = PR.lista.length - 1;
   const p = PR.lista[PR.k];
   $('prTorneo').textContent = T.nombre;
   $('prTitulo').textContent = p.titulo;
   $('prSub').textContent = p.sub || '';
-  $('prCuerpo').innerHTML = p.html();
+  $('proyector').classList.toggle('con-foto', !!p.foto);
+  $('prFondo').hidden = !!p.foto || nivel('diseno') !== 'editar';
+  $('prCuerpo').innerHTML = p.foto ? htmlFoto(p.foto) : p.html();
   $('prNum').textContent = (PR.k + 1) + ' / ' + PR.lista.length;
   ponerFondoPr($('proyector'), fondoDe(p.llave));
 }
-async function refrescarDatosPr(){
-  if (!T || pendiente || guardando) return;
-  try{
-    const d = await api('/api/torneos?id=' + T.id);
-    if (!PR.modo || !T || String(d.torneo.id) !== String(T.id) || pendiente) return;
-    T.datos = normalizar(d.torneo.datos); T.nombre = d.torneo.nombre;
-  }catch(e){}
-}
+async function refrescarDatosPr(){ await traerCambios(); }
+/* cuánto dura la pantalla que se está viendo */
+function duraPr(){ const p = PR.lista[PR.k], s = p && p.foto ? Number(datosPr().segFoto) : 0; return s ? s * 1000 : PR.dura; }
 function programarSiguiente(){
   clearTimeout(PR.temporizador);
   if (PR.pausa) return;
   PR.inicio = Date.now();
   PR.temporizador = setTimeout(async function(){
     await refrescarDatosPr();
+    if (!PR.modo || PR.pausa) return;
     PR.k++; pintarPantalla(); programarSiguiente();
-  }, PR.dura);
+  }, duraPr());
 }
 function animarBarra(){
   if (!PR.modo) return;
   if (PR.pausa){ PR.inicio = Date.now() - (PR.parado || 0); PR.anima = requestAnimationFrame(animarBarra); return; }
   PR.parado = Date.now() - PR.inicio;
-  const hecho = Math.min(1, (Date.now() - PR.inicio) / PR.dura);
+  const dura = duraPr(), hecho = Math.min(1, (Date.now() - PR.inicio) / dura);
   $('prBarra').style.width = (hecho * 100).toFixed(2) + '%';
-  $('prQueda').textContent = Math.max(0, Math.ceil((PR.dura - (Date.now() - PR.inicio)) / 1000)) + ' s';
+  $('prQueda').textContent = Math.max(0, Math.ceil((dura - (Date.now() - PR.inicio)) / 1000)) + ' s';
   PR.anima = requestAnimationFrame(animarBarra);
 }
 function pintarReloj(){ const h = new Date(); $('prReloj').textContent = String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0'); }
 async function empezarProyeccion(modo){
+  /* la música tiene que arrancar en el mismo toque: si no, algunos navegadores no la dejan sonar */
+  const puestas = cancionesPuestas();
+  if (puestas.length && !sonando()){
+    if (puestas[0].sub){ MU.audio.src = SILENCIO; MU.audio.play().catch(function(){}); }
+    MU.fallos = 0; tocar(puestas[0]);
+  }
   await guardarYa();
   PR.modo = modo; PR.k = 0; PR.pausa = false;
   const pr = $('proyector'), dz = T.datos.diseno;
   pr.style.setProperty('--pr-color', dz.color);
-  $('prFondo').hidden = !(nivel('diseno') === 'editar');
+  $('prFotos').hidden = nivel('diseno') !== 'editar';
+  Object.values(datosPr().entre).forEach(function(id){ if (ARCHIVOS.some(function(a){ return String(a.id) === String(id); })) urlFoto(id).catch(function(){}); });
   $('prPanel').hidden = true;
   try{ const t = localStorage.getItem('torneos_pr_tiempo'); if (t) $('prTiempo').value = t; }catch(e){}
   PR.dura = Number($('prTiempo').value) * 1000;
@@ -3668,8 +4126,8 @@ async function empezarProyeccion(modo){
 }
 function pararProyeccion(){
   if (!PR.modo) return;
-  $('prPanel').hidden = true;
-  PR.modo = null;
+  $('prPanel').hidden = true; $('prPanel').innerHTML = '';
+  PR.modo = null; pararMusica();
   clearTimeout(PR.temporizador); clearInterval(PR.reloj); cancelAnimationFrame(PR.anima); clearTimeout(PR.quieto);
   $('proyector').hidden = true; document.body.style.overflow = '';
   try{ if (document.fullscreenElement) document.exitFullscreen(); }catch(e){}
@@ -3684,7 +4142,9 @@ function moverRaton(){
 $('playGrupos').addEventListener('click', function(){ empezarProyeccion('grupos'); });
 $('playFinal').addEventListener('click', function(){ empezarProyeccion('final'); });
 $('prStop').addEventListener('click', pararProyeccion);
-$('prFondo').addEventListener('click', function(){ if ($('prPanel').hidden) abrirPanelFondo(); else cerrarPanelFondo(); });
+$('prFondo').addEventListener('click', function(){ abrirPanel('fondo'); });
+$('prMusica').addEventListener('click', function(){ abrirPanel('musica'); });
+$('prFotos').addEventListener('click', function(){ abrirPanel('fotos'); });
 $('prSiguiente').addEventListener('click', async function(){ await refrescarDatosPr(); PR.k++; pintarPantalla(); programarSiguiente(); });
 $('prAnterior').addEventListener('click', async function(){ await refrescarDatosPr(); PR.k--; pintarPantalla(); programarSiguiente(); });
 $('prTiempo').addEventListener('change', function(){

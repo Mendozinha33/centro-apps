@@ -12,11 +12,27 @@ const PESTANAS = ['clasificacion','partidos','final','equipos','grupos','normas'
 const DATOS_DE = { partidos: ['partidos','manual'], final: ['faseFinal','eliminatoria'], equipos: ['equipos'],
                    grupos: ['grupos'], normas: ['reglas'], diseno: ['diseno','proyeccion'] }
 const PESTANA_DOC = { normas: 'reglamento', diseno: 'diseno' }
-const NIVEL = { no: 0, ver: 1, editar: 2 }
+const NIVEL = { no: 0, ver: 1, resultados: 1.5, editar: 2 }
+
+/* Los tres perfiles ya hechos. «resultados» = ve el apartado y solo cambia resultados y estado de los partidos.
+   El administrador de torneos no pasa por aquí: puede con todo menos gestionar usuarios (eso, solo el titular).
+   Quien no tiene perfil va «a medida», apartado por apartado. */
+const NADA = { clasificacion:'no', partidos:'no', final:'no', equipos:'no', grupos:'no', normas:'no', reglamento:'no', diseno:'no' }
+const PERFILES = {
+  invitado: { ...NADA, partidos:'ver', final:'ver' },
+  gestor: { ...NADA, clasificacion:'ver', partidos:'resultados', final:'resultados' },
+  admin: { clasificacion:'ver', partidos:'editar', final:'editar', equipos:'editar', grupos:'editar', normas:'editar', reglamento:'editar', diseno:'editar' }
+}
 
 const MAX_BYTES = 3 * 1024 * 1024   // el servidor no admite envíos de más de ~4,5 MB
 const MAX_ARCHIVO = 4 * 1024 * 1024
-const TIPOS_DOC = { normas: 1, diseno: 1 }
+const TIPOS_DOC = { normas: 1, diseno: 1, foto: 1 }
+const MAX_FOTOS = 60
+/* canciones: se suben y se bajan en trozos, porque el servidor no admite más de ~4,5 MB de una vez */
+const MAX_CANCION = 15 * 1024 * 1024
+const MAX_PARTES = 5
+const MAX_CANCIONES = 15
+const MAX_MUSICA_TOTAL = 120 * 1024 * 1024
 
 let tablasListas = false
 async function prepararTablas(sql){
@@ -35,6 +51,13 @@ async function prepararTablas(sql){
     id serial primary key, titular text not null, nombre text not null, correo text not null unique,
     clave text not null, permisos jsonb not null default '{}'::jsonb, torneos jsonb not null default '"todos"'::jsonb,
     creado timestamptz not null default now())`
+  await sql`create table if not exists torneo_canciones (
+    id serial primary key, usuario_id text not null, torneo_id integer not null, nombre text not null,
+    mime text not null, partes integer not null, completa boolean not null default false,
+    creado timestamptz not null default now())`
+  await sql`create table if not exists torneo_canciones_partes (
+    cancion_id integer not null references torneo_canciones(id) on delete cascade,
+    n integer not null, datos bytea not null, primary key (cancion_id, n))`
   tablasListas = true
 }
 
@@ -49,6 +72,25 @@ function reconocer(b){
   if (b[0] === 0x50 && b[1] === 0x4B && b[2] === 0x03 && b[3] === 0x04)
     return { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: 'docx' }
   if (b[0] === 0xD0 && b[1] === 0xCF && b[2] === 0x11 && b[3] === 0xE0) return { mime: 'application/msword', ext: 'doc' }
+  return null
+}
+function reconocerFoto(b){
+  if (b.length < 12) return null
+  if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return { mime: 'image/jpeg', ext: 'jpg' }
+  if (b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return { mime: 'image/png', ext: 'png' }
+  if (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP') return { mime: 'image/webp', ext: 'webp' }
+  return null
+}
+function reconocerAudio(b){
+  if (b.length < 12) return null
+  const t4 = b.subarray(0, 4).toString('latin1')
+  if (t4.slice(0, 3) === 'ID3') return 'audio/mpeg'
+  if (b.subarray(4, 8).toString('latin1') === 'ftyp') return 'audio/mp4'
+  if (t4 === 'OggS') return 'audio/ogg'
+  if (t4 === 'fLaC') return 'audio/flac'
+  if (t4 === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WAVE') return 'audio/wav'
+  if (b[0] === 0xFF && (b[1] & 0xF6) === 0xF0) return 'audio/aac'
+  if (b[0] === 0xFF && (b[1] & 0xE0) === 0xE0) return 'audio/mpeg'
   return null
 }
 async function leerCuerpo(req){
@@ -70,13 +112,66 @@ async function listaArchivos(sql, uid, torneoId, quien){
   const todos = await sql`select id, tipo, nombre, mime, tamano,
       to_char(creado at time zone 'Europe/Madrid','YYYY-MM-DD') as creado
     from torneo_archivos where usuario_id = ${uid} and torneo_id = ${torneoId} order by creado desc, id desc`
-  const archivos = quien ? todos.filter(function(a){ return puede(quien, PESTANA_DOC[a.tipo], 'ver') }) : todos
-  return { archivos }
+  const archivos = todos.filter(function(a){ return puedeArchivo(quien, a.tipo, 'ver') })
+  const canciones = !puedeProyectar(quien) ? [] : await sql`select c.id, c.nombre, c.partes, sum(length(p.datos))::int as tamano
+    from torneo_canciones c join torneo_canciones_partes p on p.cancion_id = c.id
+    where c.usuario_id = ${uid} and c.torneo_id = ${torneoId} and c.completa group by c.id order by c.id`
+  return { archivos, canciones }
+}
+/* fotos y música de las pantallas: las ve quien puede darle al play; las cambia quien puede cambiar «Diseño» */
+function puedeProyectar(quien){
+  return !(quien.invitado && quien.invitado.permisos.perfil === 'invitado') &&
+    (puede(quien, 'clasificacion', 'ver') || puede(quien, 'final', 'ver'))
+}
+function puedeArchivo(quien, tipo, nivel){
+  if (tipo === 'foto') return nivel === 'editar' ? puede(quien, 'diseno', 'editar') : (puedeProyectar(quien) || puede(quien, 'diseno', 'ver'))
+  return puede(quien, PESTANA_DOC[tipo], nivel)
+}
+
+/* --- resultados: varias personas pueden estar metiendo a la vez ---
+   Cada aparato dice qué partidos ha tocado («cambiados»). En los demás se respeta lo que ya hay guardado,
+   así nadie pisa el resultado que acaba de meter otro. */
+const CAMPOS_RESULTADO = ['gl','gv','pl','pv','estado']
+function marcadores(datos){
+  const m = new Map(), d = datos || {}
+  const pon = function(p){ if (p && p.id) m.set(String(p.id), p) }
+  const lista = function(a){ return Array.isArray(a) ? a : [] }
+  lista(d.partidos).forEach(pon)
+  const f = d.faseFinal, e = d.eliminatoria
+  if (f){ lista(f.liguillas).forEach(function(l){ if (l){ lista(l.partidos).forEach(pon); m.set('lig:' + l.id, l) } }); pon(f.final); pon(f.tercero) }
+  if (e){ lista(e.rondas).forEach(function(r){ lista(r && r.partidos).forEach(pon) }); if (e.tercero) pon(e.tercero.partido) }
+  return m
+}
+function copiarResultado(clave, de, a){
+  if (clave.startsWith('lig:')){ a.penaltis = de.penaltis || {}; return }
+  CAMPOS_RESULTADO.forEach(function(k){ if (de[k] === undefined) delete a[k]; else a[k] = de[k] })
+}
+function respetarResultados(nuevos, guardados, cambiados){
+  const antes = marcadores(guardados)
+  marcadores(nuevos).forEach(function(p, clave){ if (!cambiados.has(clave) && antes.has(clave)) copiarResultado(clave, antes.get(clave), p) })
+}
+/* el gestor: de lo que manda solo se cogen los resultados de los partidos que ha tocado, y limpios */
+function soloResultados(guardados, enviados, cambiados){
+  const gol = function(v){ if (v === null || v === undefined || v === '') return null; const n = Math.round(Number(v)); return isFinite(n) ? Math.max(0, Math.min(99, n)) : null }
+  const van = marcadores(enviados)
+  marcadores(guardados).forEach(function(p, clave){
+    if (!cambiados.has(clave) || !van.has(clave)) return
+    const x = van.get(clave)
+    if (clave.startsWith('lig:')){
+      const pen = {}
+      ;(Array.isArray(p.equipos) ? p.equipos : []).forEach(function(id){ const n = gol((x.penaltis || {})[id]); if (id && n !== null) pen[id] = n })
+      p.penaltis = pen; return
+    }
+    ;['gl','gv','pl','pv'].forEach(function(k){ const n = gol(x[k]); if (n === null && !(k in p)) return; p[k] = n })
+    if (['sin','juego','fin'].indexOf(x.estado) >= 0) p.estado = x.estado; else delete p.estado
+  })
 }
 
 function limpiarPermisos(p){
-  const res = {}
-  PESTANAS.forEach(function(k){ const v = p && p[k]; res[k] = NIVEL[v] !== undefined ? v : 'no' })
+  const perfil = p && String(p.perfil || '')
+  if (Object.hasOwn(PERFILES, perfil)) return { perfil: perfil, ...PERFILES[perfil] }
+  const res = { perfil: 'medida' }
+  PESTANAS.forEach(function(k){ const v = p && p[k]; res[k] = ['ver','editar'].indexOf(v) >= 0 ? v : 'no' })
   return res
 }
 function limpiarTorneos(t){
@@ -88,8 +183,7 @@ function puede(quien, pestana, nivel){
   return (NIVEL[quien.invitado.permisos[pestana]] || 0) >= NIVEL[nivel]
 }
 function veTorneo(quien, id){
-  if (!quien.invitado) return true
-  const t = quien.invitado.torneos
+  const t = quien.torneos || 'todos'
   return t === 'todos' || (Array.isArray(t) && t.indexOf(Number(id)) >= 0)
 }
 function puedeEditarAlgo(quien){
@@ -104,8 +198,9 @@ async function quienLlama(req, sql){
     if (!id) return null
     const f = await sql`select id, nombre, correo, permisos, torneos from torneo_invitados where id = ${id} and titular = ${String(yo.id)}`
     if (!f.length) return null
-    return { uid: String(yo.id), rol: 'invitado', nombre: f[0].nombre,
-             invitado: { id: f[0].id, permisos: limpiarPermisos(f[0].permisos), torneos: limpiarTorneos(f[0].torneos) } }
+    const permisos = limpiarPermisos(f[0].permisos), torneos = limpiarTorneos(f[0].torneos)
+    if (permisos.perfil === 'admin') return { uid: String(yo.id), rol: 'admin', nombre: f[0].nombre, idInvitado: f[0].id, torneos, invitado: null }
+    return { uid: String(yo.id), rol: 'invitado', nombre: f[0].nombre, torneos, invitado: { id: f[0].id, permisos } }
   }
   const vivo = await quienEsVivo(req)
   if (!vivo) return null
@@ -129,6 +224,50 @@ async function lista(sql, uid, quien){
     from torneos where usuario_id = ${uid} order by actualizado desc, id desc`
   const visibles = quien ? torneos.filter(function(t){ return veTorneo(quien, t.id) }) : torneos
   return { torneos: visibles, yo: quien ? { rol: quien.rol, nombre: quien.nombre, permisos: quien.invitado ? quien.invitado.permisos : null } : undefined }
+}
+
+/* subir una canción en trozos: el primero (cancion=nueva) la crea y devuelve su id; al llegar el último queda lista */
+async function subirCancion(req, res, sql, quien, q, prohibido){
+  const uid = quien.uid, parte = Number(q.parte) || 0
+  let id = Number(q.cancion) || 0, torneoId = Number(q.torneo) || 0, partes = Number(q.partes) || 0
+  if (id){
+    const c = await sql`select torneo_id, partes from torneo_canciones where id = ${id} and usuario_id = ${uid} and not completa`
+    if (!c.length) return res.status(404).json({ error: 'Esa canción ya no está.' })
+    torneoId = c[0].torneo_id; partes = c[0].partes
+  }
+  if (!torneoId || !veTorneo(quien, torneoId) || !puede(quien, 'diseno', 'editar')) return prohibido()
+  if (!Number.isInteger(partes) || partes < 1 || partes > MAX_PARTES || !Number.isInteger(parte) || parte < 0 || parte >= partes || (!id && parte !== 0))
+    return res.status(400).json({ error: 'La canción pasa de 15 MB. Prueba con una más pequeña.' })
+  let bytes
+  try { bytes = await leerCuerpo(req) }
+  catch (e){ if (e.grande) return res.status(413).json({ error: 'La canción es demasiado grande.' }); throw e }
+  if (!bytes.length) return res.status(400).json({ error: 'La canción ha llegado vacía.' })
+  if (!id){
+    const mime = reconocerAudio(bytes)
+    if (!mime) return res.status(400).json({ error: 'Eso no parece una canción. Usa MP3, M4A, WAV u OGG.' })
+    const t = await sql`select 1 from torneos where id = ${torneoId} and usuario_id = ${uid}`
+    if (!t.length) return res.status(404).json({ error: 'Ese torneo ya no está.' })
+    await sql`delete from torneo_canciones where usuario_id = ${uid} and not completa and creado < now() - interval '1 hour'`
+    const [{ n }] = await sql`select count(*)::int as n from torneo_canciones where usuario_id = ${uid} and torneo_id = ${torneoId}`
+    if (n >= MAX_CANCIONES) return res.status(400).json({ error: 'Este torneo ya tiene ' + MAX_CANCIONES + ' canciones tuyas. Quita alguna para subir otra.' })
+    const [{ total }] = await sql`select coalesce(sum(length(p.datos)), 0)::float8 as total from torneo_canciones c
+      join torneo_canciones_partes p on p.cancion_id = c.id where c.usuario_id = ${uid}`
+    if (total + bytes.length > MAX_MUSICA_TOTAL) return res.status(400).json({ error: 'No queda sitio para más canciones. Quita alguna de este torneo o de otro.' })
+    const nombre = limpiarNombre(String(q.nombre || '').replace(/\.[a-z0-9]{2,5}$/i, '')).slice(0, 80) || 'Canción'
+    const c = await sql`insert into torneo_canciones (usuario_id, torneo_id, nombre, mime, partes)
+      values (${uid}, ${torneoId}, ${nombre}, ${mime}, ${partes}) returning id`
+    id = c[0].id
+  }
+  await sql`insert into torneo_canciones_partes (cancion_id, n, datos) values (${id}, ${parte}, ${bytes})
+    on conflict (cancion_id, n) do update set datos = excluded.datos`
+  const [{ van, peso }] = await sql`select count(*)::int as van, sum(length(datos))::int as peso from torneo_canciones_partes where cancion_id = ${id}`
+  if (peso > MAX_CANCION){
+    await sql`delete from torneo_canciones where id = ${id}`
+    return res.status(400).json({ error: 'La canción pasa de 15 MB. Prueba con una más pequeña.' })
+  }
+  if (van < partes) return res.status(200).json({ id })
+  await sql`update torneo_canciones set completa = true where id = ${id}`
+  return res.status(200).json(Object.assign({ id }, await listaArchivos(sql, uid, torneoId, quien)))
 }
 
 export default async function handler(req, res){
@@ -158,11 +297,27 @@ export default async function handler(req, res){
         const filas = await sql`select nombre, mime, tipo, torneo_id, encode(datos,'base64') as datos from torneo_archivos
                                 where id = ${Number(q.archivo)} and usuario_id = ${uid}`
         if (!filas.length) return res.status(404).json({ error: 'Ese documento ya no está.' })
-        if (!veTorneo(quien, filas[0].torneo_id) || !puede(quien, PESTANA_DOC[filas[0].tipo], 'ver')) return prohibido()
+        if (!veTorneo(quien, filas[0].torneo_id) || !puedeArchivo(quien, filas[0].tipo, 'ver')) return prohibido()
         res.setHeader('Content-Type', filas[0].mime)
         res.setHeader('Content-Disposition', "inline; filename*=UTF-8''" + encodeURIComponent(filas[0].nombre))
         res.setHeader('Cache-Control', 'private, no-store')
         return res.status(200).send(Buffer.from(filas[0].datos, 'base64'))
+      }
+      if (q.cancion){
+        const c = await sql`select c.torneo_id, c.mime, encode(p.datos,'base64') as datos from torneo_canciones c
+          join torneo_canciones_partes p on p.cancion_id = c.id and p.n = ${Number(q.parte) || 0}
+          where c.id = ${Number(q.cancion)} and c.usuario_id = ${uid} and c.completa`
+        if (!c.length) return res.status(404).json({ error: 'Esa canción ya no está.' })
+        if (!veTorneo(quien, c[0].torneo_id) || !puedeProyectar(quien)) return prohibido()
+        res.setHeader('Content-Type', c[0].mime)
+        res.setHeader('Cache-Control', 'private, no-store')
+        return res.status(200).send(Buffer.from(c[0].datos, 'base64'))
+      }
+      if (q.version){   // para saber, sin bajarlo entero, si alguien ha cambiado algo
+        if (!veTorneo(quien, q.version)) return prohibido()
+        const f = await sql`select actualizado::text as version from torneos where id = ${Number(q.version)} and usuario_id = ${uid}`
+        if (!f.length) return res.status(404).json({ error: 'Ese torneo ya no está.' })
+        return res.status(200).json({ version: f[0].version })
       }
       if (q.archivos){
         if (!veTorneo(quien, q.archivos)) return prohibido()
@@ -170,9 +325,10 @@ export default async function handler(req, res){
       }
       if (q.id){
         if (!veTorneo(quien, q.id)) return res.status(404).json({ error: 'Ese torneo ya no está.' })
-        const filas = await sql`select id, nombre, datos from torneos where id = ${Number(q.id)} and usuario_id = ${uid}`
+        const filas = await sql`select id, nombre, datos, actualizado::text as version from torneos where id = ${Number(q.id)} and usuario_id = ${uid}`
         if (!filas.length) return res.status(404).json({ error: 'Ese torneo ya no está.' })
         if (inv && !puede(quien, 'final', 'ver')){ delete filas[0].datos.faseFinal; delete filas[0].datos.eliminatoria }
+        if (!puedeProyectar(quien) && !puede(quien, 'diseno', 'ver')) delete filas[0].datos.proyeccion
         return res.status(200).json({ torneo: filas[0] })
       }
       if (q.invitados){
@@ -184,22 +340,28 @@ export default async function handler(req, res){
 
     /* subir un documento (los bytes tal cual; torneo, tipo y nombre van en la dirección) */
     if (req.method === 'POST' && String(req.headers['content-type'] || '').startsWith('application/octet-stream')){
+      if (q.cancion) return await subirCancion(req, res, sql, quien, q, prohibido)
       const torneoId = Number(q.torneo), tipo = String(q.tipo || '')
       if (!torneoId || !TIPOS_DOC[tipo]) return res.status(400).json({ error: 'Falta el torneo o el apartado.' })
-      if (!veTorneo(quien, torneoId) || !puede(quien, PESTANA_DOC[tipo], 'editar')) return prohibido()
+      if (!veTorneo(quien, torneoId) || !puedeArchivo(quien, tipo, 'editar')) return prohibido()
       const t = await sql`select 1 from torneos where id = ${torneoId} and usuario_id = ${uid}`
       if (!t.length) return res.status(404).json({ error: 'Ese torneo ya no está.' })
       let bytes
       try { bytes = await leerCuerpo(req) }
       catch (e){ if (e.grande) return res.status(413).json({ error: 'El documento pasa de 4 MB. Prueba a guardarlo más pequeño.' }); throw e }
-      const clase = reconocer(bytes)
+      const clase = tipo === 'foto' ? reconocerFoto(bytes) : reconocer(bytes)
+      if (!clase && tipo === 'foto') return res.status(400).json({ error: 'Esa foto no se puede leer. Prueba con una JPG o PNG.' })
+      if (tipo === 'foto'){
+        const [{ n }] = await sql`select count(*)::int as n from torneo_archivos where usuario_id = ${uid} and torneo_id = ${torneoId} and tipo = 'foto'`
+        if (n >= MAX_FOTOS) return res.status(400).json({ error: 'Este torneo ya tiene ' + MAX_FOTOS + ' fotos. Quita alguna para subir otra.' })
+      }
       if (!clase) return res.status(400).json({ error: 'Solo se admiten documentos PDF o Word.' })
       if (tipo === 'diseno' && clase.ext !== 'pdf') return res.status(400).json({ error: 'El diseño tiene que ser un PDF.' })
       let nombre = limpiarNombre(q.nombre) || ('documento.' + clase.ext)
       if (!new RegExp('\\.' + clase.ext + '$', 'i').test(nombre)) nombre = nombre.replace(/\.[a-z0-9]{1,5}$/i, '') + '.' + clase.ext
-      await sql`insert into torneo_archivos (usuario_id, torneo_id, tipo, nombre, mime, tamano, datos)
-                values (${uid}, ${torneoId}, ${tipo}, ${nombre}, ${clase.mime}, ${bytes.length}, ${bytes})`
-      return res.status(200).json(await listaArchivos(sql, uid, torneoId, quien))
+      const nuevo = await sql`insert into torneo_archivos (usuario_id, torneo_id, tipo, nombre, mime, tamano, datos)
+                values (${uid}, ${torneoId}, ${tipo}, ${nombre}, ${clase.mime}, ${bytes.length}, ${bytes}) returning id`
+      return res.status(200).json(Object.assign({ id: nuevo[0].id }, await listaArchivos(sql, uid, torneoId, quien)))
     }
 
     if (req.method === 'POST'){
@@ -207,7 +369,7 @@ export default async function handler(req, res){
 
       /* invitados: solo el titular los da de alta, les cambia permisos y contraseña o los da de baja */
       if (['altaInvitado','editarInvitado','claveInvitado','bajaInvitado'].indexOf(c.accion) >= 0){
-        if (quien.rol !== 'titular') return res.status(403).json({ error: 'Solo el administrador puede gestionar los usuarios de torneos.' })
+        if (quien.rol !== 'titular') return res.status(403).json({ error: 'Solo el titular puede gestionar los usuarios de torneos.' })
         if (c.accion === 'altaInvitado'){
           const nombre = limpiarNombre(c.nombre).slice(0, 80), correo = String(c.correo || '').trim().toLowerCase().slice(0, 160), clave = String(c.clave || '')
           if (!nombre) return res.status(400).json({ error: 'Pon el nombre de la persona.' })
@@ -248,6 +410,10 @@ export default async function handler(req, res){
         if (Buffer.byteLength(texto) > MAX_BYTES) return res.status(400).json({ error: 'El torneo ocupa demasiado.' })
         const filas = await sql`insert into torneos (usuario_id, nombre, datos)
                                 values (${uid}, ${nombre}, ${texto}::jsonb) returning id`
+        if (quien.idInvitado && quien.torneos !== 'todos'){   // un administrador con torneos contados ve también el que crea
+          quien.torneos = quien.torneos.concat(filas[0].id)
+          await sql`update torneo_invitados set torneos = ${JSON.stringify(quien.torneos)}::jsonb where id = ${quien.idInvitado}`
+        }
         return res.status(200).json({ id: filas[0].id, ...(await lista(sql, uid, quien)) })
       }
 
@@ -258,35 +424,56 @@ export default async function handler(req, res){
         if (!c.datos || typeof c.datos !== 'object' || Array.isArray(c.datos)){
           return res.status(400).json({ error: 'Los datos del torneo no son válidos.' })
         }
-        let datos = c.datos, nombreFinal = nombre
-        if (inv){
-          /* un invitado solo cambia los apartados en los que puede «ver y cambiar»; lo demás se queda como estaba */
-          if (!veTorneo(quien, id) || !puedeEditarAlgo(quien)) return prohibido()
-          const f = await sql`select nombre, datos from torneos where id = ${id} and usuario_id = ${uid}`
+        if (!veTorneo(quien, id)) return prohibido()
+        const gestor = !!inv && inv.permisos.perfil === 'gestor'
+        if (inv && !gestor && !puedeEditarAlgo(quien)) return prohibido()
+        const cambiados = Array.isArray(c.cambiados) ? new Set(c.cambiados.map(String)) : null
+        /* se lee lo guardado, se junta con lo que llega y se guarda; si justo entre medias ha guardado otro, se repite */
+        for (let intento = 0; intento < 6; intento++){
+          const f = await sql`select nombre, datos, actualizado::text as version from torneos where id = ${id} and usuario_id = ${uid}`
           if (!f.length) return res.status(404).json({ error: 'Ese torneo ya no está.' })
-          datos = f[0].datos || {}; nombreFinal = f[0].nombre
-          Object.keys(DATOS_DE).forEach(function(k){
-            if (!puede(quien, k, 'editar')) return
-            DATOS_DE[k].forEach(function(campo){ if (campo in c.datos) datos[campo] = c.datos[campo]; else delete datos[campo] })
-          })
+          const guardados = f[0].datos || {}
+          let datos = structuredClone(c.datos), nombreFinal = nombre
+          if (gestor){
+            datos = structuredClone(guardados); nombreFinal = f[0].nombre
+            soloResultados(datos, c.datos, cambiados || new Set())
+          } else {
+            if (inv){
+              /* a medida: solo cambia los apartados en los que puede «ver y cambiar»; lo demás se queda como estaba */
+              datos = structuredClone(guardados); nombreFinal = f[0].nombre
+              Object.keys(DATOS_DE).forEach(function(k){
+                if (!puede(quien, k, 'editar')) return
+                DATOS_DE[k].forEach(function(campo){ if (campo in c.datos) datos[campo] = structuredClone(c.datos[campo]); else delete datos[campo] })
+              })
+            }
+            if (cambiados) respetarResultados(datos, guardados, cambiados)
+          }
+          const texto = JSON.stringify(datos)
+          if (Buffer.byteLength(texto) > MAX_BYTES){
+            return res.status(400).json({ error: 'El torneo ocupa demasiado. Prueba con escudos más pequeños.' })
+          }
+          const filas = await sql`update torneos set nombre = ${nombreFinal}, datos = ${texto}::jsonb, actualizado = clock_timestamp()
+                                  where id = ${id} and usuario_id = ${uid} and actualizado::text = ${f[0].version} returning actualizado::text as version`
+          if (filas.length) return res.status(200).json({ ok: true, version: filas[0].version, antes: f[0].version })
         }
-        const texto = JSON.stringify(datos)
-        if (Buffer.byteLength(texto) > MAX_BYTES){
-          return res.status(400).json({ error: 'El torneo ocupa demasiado. Prueba con escudos más pequeños.' })
-        }
-        const filas = await sql`update torneos set nombre = ${nombreFinal}, datos = ${texto}::jsonb, actualizado = now()
-                                where id = ${id} and usuario_id = ${uid} returning id`
-        if (!filas.length) return res.status(404).json({ error: 'Ese torneo ya no está.' })
-        return res.status(200).json({ ok: true })
+        return res.status(409).json({ error: 'Hay varias personas guardando a la vez. Se vuelve a intentar solo.' })
       }
 
       return res.status(400).json({ error: 'No sé qué hacer con eso.' })
     }
 
+    if (req.method === 'DELETE' && q.cancion){
+      const c = await sql`select torneo_id from torneo_canciones where id = ${Number(q.cancion)} and usuario_id = ${uid}`
+      if (!c.length) return res.status(404).json({ error: 'Esa canción ya no está.' })
+      if (!veTorneo(quien, c[0].torneo_id) || !puede(quien, 'diseno', 'editar')) return prohibido()
+      await sql`delete from torneo_canciones where id = ${Number(q.cancion)} and usuario_id = ${uid}`
+      return res.status(200).json(await listaArchivos(sql, uid, c[0].torneo_id, quien))
+    }
+
     if (req.method === 'DELETE' && q.archivo){
       const a = await sql`select tipo, torneo_id from torneo_archivos where id = ${Number(q.archivo)} and usuario_id = ${uid}`
       if (!a.length) return res.status(404).json({ error: 'Ese documento ya no está.' })
-      if (!veTorneo(quien, a[0].torneo_id) || !puede(quien, PESTANA_DOC[a[0].tipo], 'editar')) return prohibido()
+      if (!veTorneo(quien, a[0].torneo_id) || !puedeArchivo(quien, a[0].tipo, 'editar')) return prohibido()
       await sql`delete from torneo_archivos where id = ${Number(q.archivo)} and usuario_id = ${uid}`
       return res.status(200).json(await listaArchivos(sql, uid, a[0].torneo_id, quien))
     }
@@ -295,8 +482,10 @@ export default async function handler(req, res){
       if (inv) return prohibido()
       const id = Number(q.id)
       if (!id) return res.status(400).json({ error: 'Falta el torneo a borrar.' })
+      if (!veTorneo(quien, id)) return prohibido()
       await sql`delete from torneos where id = ${id} and usuario_id = ${uid}`
       await sql`delete from torneo_archivos where torneo_id = ${id} and usuario_id = ${uid}`
+      await sql`delete from torneo_canciones where torneo_id = ${id} and usuario_id = ${uid}`
       return res.status(200).json(await lista(sql, uid, quien))
     }
 

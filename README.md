@@ -119,3 +119,18 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
 - Forma de pago en desplegable: «Transferencia bancaria» o «En metálico» (en la factura sale TRANSFERENCIA BANCARIA
   o METÁLICO). En metálico se oculta la cuenta bancaria y no se imprime. Si una factura importada trae otra forma de
   pago, se añade a la lista para esa factura. Vale para Facturas Osemy y Facturas Aravaca (misma página).
+
+## Mis torneos: estado, perfiles, música y fotos (diciembre 2026)
+
+- Estado de cada partido (`estado`: `sin`, `juego`, `fin`) en grupos, cuadrangulares y cuadro. Si no se pone a mano, con
+  resultado es «Finalizado» y sin él «Sin comenzar». «En juego» cuenta en la clasificación (provisional), pero no decide
+  quién pasa de ronda (`terminado()`).
+- Perfiles (`permisos.perfil` en `torneo_invitados`; la barrera está en `api/torneos.js`, `PERFILES`): `invitado` (solo mira
+  Partidos y Fase final), `gestor` (solo resultados y estado, y los botones de play), `admin` (todo en los torneos que tenga,
+  menos gestionar usuarios) y `medida` (apartado por apartado, como antes; los usuarios anteriores quedan así).
+- Guardado entre varios: el navegador manda en `cambiados` los partidos que ha tocado; en los demás el servidor conserva
+  el resultado guardado. La versión es `actualizado`; las pantallas de resultados miran si hay cambios cada 45 s.
+- Música de las pantallas: las canciones de `/videos/musica` y las subidas (`torneo_canciones` y `torneo_canciones_partes`,
+  en trozos de 3,5 MB; 15 MB por canción, 15 por torneo y 120 MB en total). Elegidas en `datos.proyeccion.canciones`.
+- Fotos entre pantallas: `torneo_archivos` con tipo `foto` (hasta 60 por torneo); `datos.proyeccion.entre` dice qué foto va
+  después de cada pantalla y `segFoto` cuántos segundos se ve (0 = como las demás).
