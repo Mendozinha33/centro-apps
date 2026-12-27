@@ -240,7 +240,12 @@ async function lista(sql, uid, quien){
     from torneos where usuario_id = ${uid} order by actualizado desc, id desc`
   torneos.forEach(function(t){ t.estado = estadoTorneo(t.d || {}); delete t.d })
   const visibles = quien ? torneos.filter(function(t){ return veTorneo(quien, t.id) }) : torneos
-  return { torneos: visibles, yo: quien ? { rol: quien.rol, nombre: quien.nombre, permisos: quien.invitado ? quien.invitado.permisos : null } : undefined }
+  return { torneos: visibles, yo: quien ? quienSoy(quien) : undefined }
+}
+function quienSoy(quien){ return { rol: quien.rol, nombre: quien.nombre, permisos: quien.invitado ? quien.invitado.permisos : null } }
+/* al subir o quitar documentos, fotos o canciones también cambia la versión, para que los demás aparatos se enteren */
+async function marcarCambio(sql, uid, torneoId){
+  await sql`update torneos set actualizado = clock_timestamp() where id = ${torneoId} and usuario_id = ${uid}`
 }
 
 /* subir una canción en trozos: el primero (cancion=nueva) la crea y devuelve su id; al llegar el último queda lista */
@@ -284,6 +289,7 @@ async function subirCancion(req, res, sql, quien, q, prohibido){
   }
   if (van < partes) return res.status(200).json({ id })
   await sql`update torneo_canciones set completa = true where id = ${id}`
+  await marcarCambio(sql, uid, torneoId)
   return res.status(200).json(Object.assign({ id }, await listaArchivos(sql, uid, torneoId, quien)))
 }
 
@@ -334,7 +340,7 @@ export default async function handler(req, res){
         if (!veTorneo(quien, q.version)) return prohibido()
         const f = await sql`select actualizado::text as version from torneos where id = ${Number(q.version)} and usuario_id = ${uid}`
         if (!f.length) return res.status(404).json({ error: 'Ese torneo ya no está.' })
-        return res.status(200).json({ version: f[0].version })
+        return res.status(200).json({ version: f[0].version, yo: quienSoy(quien) })
       }
       if (q.archivos){
         if (!veTorneo(quien, q.archivos)) return prohibido()
@@ -378,6 +384,7 @@ export default async function handler(req, res){
       if (!new RegExp('\\.' + clase.ext + '$', 'i').test(nombre)) nombre = nombre.replace(/\.[a-z0-9]{1,5}$/i, '') + '.' + clase.ext
       const nuevo = await sql`insert into torneo_archivos (usuario_id, torneo_id, tipo, nombre, mime, tamano, datos)
                 values (${uid}, ${torneoId}, ${tipo}, ${nombre}, ${clase.mime}, ${bytes.length}, ${bytes}) returning id`
+      await marcarCambio(sql, uid, torneoId)
       return res.status(200).json(Object.assign({ id: nuevo[0].id }, await listaArchivos(sql, uid, torneoId, quien)))
     }
 
@@ -492,6 +499,7 @@ export default async function handler(req, res){
       if (!c.length) return res.status(404).json({ error: 'Esa canción ya no está.' })
       if (!veTorneo(quien, c[0].torneo_id) || !puede(quien, 'diseno', 'editar')) return prohibido()
       await sql`delete from torneo_canciones where id = ${Number(q.cancion)} and usuario_id = ${uid}`
+      await marcarCambio(sql, uid, c[0].torneo_id)
       return res.status(200).json(await listaArchivos(sql, uid, c[0].torneo_id, quien))
     }
 
@@ -500,6 +508,7 @@ export default async function handler(req, res){
       if (!a.length) return res.status(404).json({ error: 'Ese documento ya no está.' })
       if (!veTorneo(quien, a[0].torneo_id) || !puedeArchivo(quien, a[0].tipo, 'editar')) return prohibido()
       await sql`delete from torneo_archivos where id = ${Number(q.archivo)} and usuario_id = ${uid}`
+      await marcarCambio(sql, uid, a[0].torneo_id)
       return res.status(200).json(await listaArchivos(sql, uid, a[0].torneo_id, quien))
     }
 

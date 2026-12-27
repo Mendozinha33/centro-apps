@@ -129,7 +129,7 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
   Partidos y Fase final), `gestor` (solo resultados y estado, y los botones de play), `admin` (todo en los torneos que tenga,
   menos gestionar usuarios) y `medida` (apartado por apartado, como antes; los usuarios anteriores quedan así).
 - Guardado entre varios: el navegador manda en `cambiados` los partidos que ha tocado; en los demás el servidor conserva
-  el resultado guardado. La versión es `actualizado`; las pantallas de resultados miran si hay cambios cada 45 s.
+  el resultado guardado. La versión es `actualizado`.
 - Música de las pantallas: las canciones de `/videos/musica` y las subidas (`torneo_canciones` y `torneo_canciones_partes`,
   en trozos de 3,5 MB; 15 MB por canción, 15 por torneo y 120 MB en total). Elegidas en `datos.proyeccion.canciones`.
 - Fotos entre pantallas: `torneo_archivos` con tipo `foto` (hasta 60 por torneo); `datos.proyeccion.entre` dice qué foto va
@@ -143,3 +143,6 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
 - Estado según el horario: al llegar su día y hora (hora de Madrid, con los dos equipos puestos) el partido pasa solo a «En juego»
   hasta que tiene resultado (máximo 12 h). «Finalizado» exige resultado. A mano se guarda `estado: 'juego'` o `'sin'` (retraso).
   La cuenta está en `estadoDe()` y, para la lista de torneos, en `estadoTorneo()` de `api/torneos.js`: si cambia una, cambia la otra.
+- Al día solo (`mirar()`): con la página a la vista se pregunta la versión cada 4 s (12 s tras 20 min sin uso ni cambios, 60 s tras
+  2 h) y se baja el torneo solo si ha cambiado; también en la lista (cada 10 s) y durante la proyección. Si alguien está escribiendo se
+  cambian los demás datos sin tocar su casilla. También llegan los cambios de perfil, las bajas y los documentos, fotos y música.

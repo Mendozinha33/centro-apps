@@ -459,6 +459,7 @@
     .pr-partidos{font-size:clamp(12px,2.8vw,24px);}
   }
   @media (max-width:700px){#pantallaTorneo .barra{flex-direction:column;align-items:stretch;} #pantallaTorneo .barra > div:last-child{justify-items:start !important;}}
+  .aviso-suelto{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:400;background:var(--tinta);color:#fff;border-radius:10px;padding:11px 18px;font-size:14.5px;max-width:92vw;box-shadow:0 8px 24px rgba(0,0,0,.25);}
   /* estado de cada partido */
   .partido__abajo select.estado{width:134px;font-weight:600;border-radius:99px;padding:3px 10px;}
   select.estado--sin{background:#EDF1F0;color:var(--tinta);}
@@ -760,6 +761,7 @@
   <div class="pr-pie"><span id="prNum"></span><span class="pr-barra"><span id="prBarra"></span></span><span id="prQueda"></span></div>
 </div>
 
+<div class="aviso-suelto" id="avisoSuelto" role="status" hidden></div>
 <div class="velo" id="veloSeguro" hidden>
   <div class="ventana" role="alertdialog" aria-modal="true" aria-labelledby="tituloSeguro" aria-describedby="textoSeguro">
     <div class="ventana__cab"><h2 id="tituloSeguro">¿Estás seguro?</h2></div>
@@ -829,7 +831,7 @@ async function api(ruta, metodo, cuerpo){
   let d = {}; try{ d = await r.json(); }catch(e){}
   if (r.status === 401){ cerrarSesion(); throw new Error(d.error || 'Hay que volver a entrar.'); }
   if (r.status === 413) throw new Error('El torneo ocupa demasiado. Prueba con escudos más pequeños.');
-  if (!r.ok) throw new Error(d.error || 'Algo ha fallado en el servidor.');
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Algo ha fallado en el servidor.'), { status: r.status });
   return d;
 }
 
@@ -883,9 +885,17 @@ function puedeEditarAlgo(){ return !esInvitado() || puedeResultados() || ['parti
 async function cargarLista(){
   const d = await api('/api/torneos');
   TORNEOS = d.torneos; YO = d.yo || { rol:'titular' };
-  ver('btnNuevo', !esInvitado()); ver('btnInvitados', YO.rol === 'titular');
+  permisosLista();
   ver('cargando', false); ver('pantallaEntrada', false);
   pintarLista();
+}
+function permisosLista(){ ver('btnNuevo', !esInvitado()); ver('btnInvitados', YO.rol === 'titular'); }
+/* lo que puede hacer cada perfil con el torneo abierto */
+function permisosEnPantalla(){
+  $('nombreTorneo').readOnly = esInvitado();
+  ver('playGrupos', perfil() !== 'invitado' && nivel('clasificacion') !== 'no');
+  ver('playFinal', perfil() !== 'invitado' && nivel('final') !== 'no');
+  $('estadoGuardado').innerHTML = puedeEditarAlgo() ? 'Guardado' : '<span class="solo-ver">Solo ver</span>';
 }
 function mostrarLista(){
   pararMusica();
@@ -1156,12 +1166,9 @@ async function segunDireccion(){
     grupoPartidos = null;
     ver('cargando', false); ver('pantallaTorneo', true);
     $('nombreTorneo').value = T.nombre;
-    $('nombreTorneo').readOnly = esInvitado();
-    ver('playGrupos', perfil() !== 'invitado' && nivel('clasificacion') !== 'no');
-    ver('playFinal', perfil() !== 'invitado' && nivel('final') !== 'no');
-    $('estadoGuardado').innerHTML = puedeEditarAlgo() ? 'Guardado' : '<span class="solo-ver">Solo ver</span>';
+    permisosEnPantalla();
     if (!T.datos.equipos.length && !esInvitado()) pestana = 'equipos';
-    pintarPestanas(); pintarVista();
+    pintarPestanas(); pintarVista(); programarMirar();
     window.scrollTo(0, 0);
   }catch(e){
     ver('cargando', false); alert(e.message); location.hash = '';
@@ -1185,24 +1192,96 @@ function fotoResultados(d){
   if (d.eliminatoria){ d.eliminatoria.rondas.forEach(function(r){ r.partidos.forEach(pon); }); if (d.eliminatoria.tercero) pon(d.eliminatoria.tercero.partido); }
   return m;
 }
-/* mira si otra persona ha cambiado algo y, si es así, lo trae. Devuelve true si ha habido cambios */
+/* ---------- AL DÍA SOLO: lo que cambia otra persona aparece aquí sin recargar ----------
+   Cada pocos segundos se pregunta al servidor si hay algo nuevo (una consulta muy pequeña) y solo entonces se baja. */
+let ediciones = 0, ocupado = 0, mirando = false, tMirar = null, ultimoUso = Date.now(), ultimoToque = 0, repintarPend = false;
+/* devuelve null si no hay nada nuevo o, si lo hay, qué partes han cambiado */
 async function traerCambios(){
-  if (!T || pendiente || guardando) return false;
-  const id = T.id;
+  if (!T || pendiente || guardando || ocupado) return null;
+  const id = T.id, n = ediciones;
+  const sigue = function(){ return T && T.id === id && n === ediciones && !pendiente && !guardando && !ocupado; };
+  let v;
+  try{ v = await api('/api/torneos?version=' + id); }
+  catch(e){
+    if ((e.status === 404 || e.status === 403) && sigue()){ pararProyeccion(); T = null; location.hash = ''; await cargarLista(); mostrarLista(); avisoSuelto('Ese torneo ya no está disponible para ti.'); }
+    return null;
+  }
+  if (!sigue()) return null;
+  const otroPerfil = v.yo && JSON.stringify([v.yo.rol, v.yo.permisos]) !== JSON.stringify([YO.rol, YO.permisos]);
+  if (v.version === T.version && !otroPerfil) return null;
   try{
-    const v = await api('/api/torneos?version=' + id);
-    if (!T || T.id !== id || v.version === T.version) return false;
-    const d = await api('/api/torneos?id=' + id);
-    if (!T || T.id !== id || pendiente || guardando) return false;
-    ponerTorneo(d.torneo); return true;
-  }catch(e){ return false; }
+    const par = await Promise.all([api('/api/torneos?id=' + id), api('/api/torneos?archivos=' + id)]);
+    if (!sigue()) return null;
+    const antes = T.datos, foto = function(d){ return { diseno: JSON.stringify([d.diseno, d.proyeccion]), resto: JSON.stringify(Object.assign({}, d, { diseno:0, proyeccion:0 })) }; };
+    const f1 = foto(antes), arch = JSON.stringify([ARCHIVOS, CANCIONES]);
+    ponerTorneo(par[0].torneo); ARCHIVOS = par[1].archivos; CANCIONES = par[1].canciones || [];
+    const f2 = foto(T.datos);
+    if (otroPerfil){ YO = v.yo; permisosEnPantalla(); }
+    return { diseno: f1.diseno !== f2.diseno, resto: f1.resto !== f2.resto, archivos: arch !== JSON.stringify([ARCHIVOS, CANCIONES]), perfil: otroPerfil };
+  }catch(e){ return null; }
 }
-setInterval(async function(){
-  if (!T || PR.modo || document.visibilityState !== 'visible' || ['partidos','final','clasificacion'].indexOf(pestana) < 0) return;
-  const libre = function(){ const a = document.activeElement; return !document.querySelector('.velo:not([hidden])') && !(a && $('vista').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)); };
-  if (!libre()) return;
-  if (await traerCambios() && !PR.modo){ pintarPestanas(); if (libre()) repintarQuieto(); }
-}, 45000);
+function campoActivo(){ const a = document.activeElement; return a && $('vista').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName) ? a : null; }
+/* enseña lo que ha llegado. Si estás escribiendo, se cambia lo de alrededor sin quitarte la casilla */
+function ensenarCambios(c){
+  if (PR.modo){ if (!PR.pausa) repintarPr(); return; }
+  if (document.activeElement !== $('nombreTorneo')) $('nombreTorneo').value = T.nombre;
+  if (c.diseno) aplicarDiseno();
+  pintarPestanas();
+  const toca = c.perfil || (pestana === 'diseno' ? c.diseno || c.archivos : pestana === 'reglamento' ? c.archivos : c.resto);
+  if (!toca) return;
+  if (campoActivo() && !c.perfil){ repintarPend = true; ponerResultadosEnSuSitio(); }
+  else repintarQuieto();
+}
+function ponerResultadosEnSuSitio(){
+  const v = $('vista'), activo = campoActivo();
+  v.querySelectorAll('[data-gol],[data-golcruce],[data-ffgol]').forEach(function(i){
+    const p = partidoCualquiera(i.dataset.gol || i.dataset.golcruce || i.dataset.ffgol); if (!p) return;
+    const lado = i.dataset.lado, val = p[lado] == null ? '' : String(p[lado]);
+    if (i !== activo && i.value !== val) i.value = val;
+    if (/^p/.test(lado)){ const c = i.closest('.penaltis'); if (c && (i.dataset.golcruce || c.dataset.cruce)) c.hidden = !(jugado(p) && Number(p.gl) === Number(p.gv)); }
+    else i.classList.toggle('lleno', jugado(p));
+  });
+  refrescarEstados(); pintarTablaViva();
+}
+$('vista').addEventListener('focusout', function(){ if (repintarPend) setTimeout(function(){ if (repintarPend && T && !PR.modo && !campoActivo()) repintarQuieto(); }, 250); });
+/* repinta la pantalla de la proyección sin moverse de la que se está viendo */
+function repintarPr(){
+  const act = PR.lista[PR.k]; if (!act) return;
+  const l = conFotos(pantallasDe(PR.modo)), k = l.findIndex(function(x){ return act.foto ? String(x.foto) === String(act.foto) : x.clave === act.clave; });
+  if (k >= 0) PR.k = k;
+  if (act.foto && k >= 0){ PR.lista = l; $('prNum').textContent = (k + 1) + ' / ' + l.length; return; }
+  pintarPantalla();
+}
+let tAvisoSuelto = null;
+function avisoSuelto(t){ const c = $('avisoSuelto'); c.textContent = t; c.hidden = false; clearTimeout(tAvisoSuelto); tAvisoSuelto = setTimeout(function(){ c.hidden = true; }, 7000); }
+/* cada cuánto: 4 s con movimiento; más despacio si llevan mucho rato sin tocar nada ni haber cambios */
+function cadaCuanto(){ const q = Date.now() - ultimoUso; return (q < 20 * 60000 ? 4000 : q < 2 * 3600000 ? 12000 : 60000) * (T ? 1 : 2.5); }
+function programarMirar(ms){ clearTimeout(tMirar); tMirar = setTimeout(mirar, ms === undefined ? cadaCuanto() : ms); }
+async function mirar(){
+  if (mirando) return;
+  if (document.visibilityState !== 'visible' || !YO || !leerPase()){ programarMirar(); return; }
+  if (Date.now() - ultimoToque < 600){ programarMirar(700); return; }     // no cambiar la pantalla justo al tocar un botón
+  mirando = true;
+  try{
+    if (T && $('pantallaTorneo').hidden === false){
+      if (!document.querySelector('.velo:not([hidden])')){
+        const c = await traerCambios();
+        if (c){ ultimoUso = Date.now(); if (T) ensenarCambios(c); }
+      }
+    } else if (!T && $('pantallaLista').hidden === false && $('veloNuevo').hidden && $('veloSeguro').hidden){
+      const d = await api('/api/torneos');
+      if (!T && $('pantallaLista').hidden === false && JSON.stringify([d.torneos, d.yo]) !== JSON.stringify([TORNEOS, YO])){
+        TORNEOS = d.torneos; YO = d.yo || YO; permisosLista(); pintarLista(); ultimoUso = Date.now();
+      }
+    }
+  }catch(e){}
+  mirando = false; programarMirar();
+}
+['pointerdown','keydown'].forEach(function(t){ document.addEventListener(t, function(e){ if (t === 'pointerdown') ultimoToque = Date.now(); ultimoUso = Date.now(); }, true); });
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible'){ ultimoUso = Date.now(); programarMirar(50); } });
+window.addEventListener('online', function(){ programarMirar(50); });
+window.addEventListener('focus', function(){ programarMirar(50); });
+window.addEventListener('pageshow', function(){ programarMirar(500); });
 
 function normalizar(d){
   d.equipos = Array.isArray(d.equipos) ? d.equipos : [];
@@ -1266,7 +1345,7 @@ function normalizar(d){
 /* ---------- guardado automático ---------- */
 let temporizador = null, guardando = false, pendiente = false;
 function cambiado(){
-  pendiente = true; refrescarEstados();
+  pendiente = true; ediciones++; refrescarEstados();
   $('estadoGuardado').textContent = 'Cambios sin guardar…'; $('estadoGuardado').className = 'guardado';
   clearTimeout(temporizador); temporizador = setTimeout(guardarYa, 700);
 }
@@ -1281,6 +1360,7 @@ async function guardarYa(){
     const cambiados = Object.keys(foto).filter(function(k){ return foto[k] !== suyo.base[k]; });
     const d = await api('/api/torneos', 'POST', { accion:'guardar', id: T.id, nombre: T.nombre || 'Torneo', datos: T.datos, cambiados: cambiados });
     suyo.base = foto;
+    if (d.antes !== suyo.version) programarMirar(300);
     if (d.antes === suyo.version) suyo.version = d.version;   // si no coincide, otro ha guardado entre medias: se traerá solo
     $('estadoGuardado').textContent = pendiente ? 'Cambios sin guardar…' : 'Guardado';
     $('estadoGuardado').className = 'guardado';
@@ -1339,6 +1419,7 @@ document.querySelectorAll('#pestanas button').forEach(function(b){
 function irA(p){ pestana = p; pintarPestanas(); pintarVista(); window.scrollTo(0, 0); }
 
 function pintarVista(){
+  repintarPend = false;
   const v = $('vista');
   if (pestana === 'equipos') v.innerHTML = vistaEquipos();
   else if (pestana === 'grupos') v.innerHTML = vistaGrupos();
@@ -3245,7 +3326,8 @@ async function traerDocumento(id){
   if (!r.ok) throw new Error('No se ha podido abrir el documento.');
   return (cacheDocs[id] = await r.arrayBuffer());
 }
-async function subirDocumento(archivo, tipo){
+async function subirDocumento(archivo, tipo){ ocupado++; try{ return await subirDocumentoYa(archivo, tipo); } finally { ocupado--; } }
+async function subirDocumentoYa(archivo, tipo){
   if (archivo.size > MAX_DOC) throw new Error('El documento pasa de 4 MB. Guárdalo más pequeño (por ejemplo, «Reducir tamaño» al exportar el PDF) y vuelve a probar.');
   if (tipo === 'diseno' && !/\.pdf$/i.test(archivo.name) && archivo.type !== 'application/pdf') throw new Error('El diseño tiene que ser un PDF.');
   if (tipo === 'normas' && !/\.(pdf|docx?)$/i.test(archivo.name)) throw new Error('Elige un documento PDF o Word (.pdf, .doc o .docx).');
@@ -3984,12 +4066,13 @@ function pintarMusica(caja){
   });
   if (q('subir')) q('subir').addEventListener('click', function(){
     elegirArchivos('audio/*,.mp3,.m4a,.wav,.ogg', async function(archivos){
-      const torneo = T.id; q('subir').disabled = true; const fallos = [];
+      const torneo = T.id; q('subir').disabled = true; const fallos = []; ocupado++;
       for (let k = 0; k < archivos.length; k++){
         try{
           await subirCancion(archivos[k], torneo, function(pc){ const a = q('aviso'); if (a) a.textContent = 'Subiendo «' + archivos[k].name + '»' + (archivos.length > 1 ? ' (' + (k + 1) + ' de ' + archivos.length + ')' : '') + '… ' + pc + '%'; });
         }catch(e){ fallos.push(archivos[k].name + ': ' + e.message); }
       }
+      ocupado--;
       if (!T || T.id !== torneo) return;
       pintarMusica(caja); MU.aviso = ''; refrescarMusica();
       if (fallos.length) alert('No se han podido subir:\n' + fallos.join('\n'));
@@ -4097,7 +4180,8 @@ function pintarFotos(caja, modos){
   caja.querySelectorAll('[data-verfoto]').forEach(function(b){
     urlFoto(b.dataset.verfoto).then(function(u){ b.innerHTML = '<img alt="" src="' + u + '">'; }).catch(function(){ b.textContent = 'No se puede ver'; });
   });
-  const subir = async function(archivos, claves){
+  const subir = async function(archivos, claves){ ocupado++; try{ await subirYa(archivos, claves); } finally { ocupado--; } };
+  const subirYa = async function(archivos, claves){
     const torneo = T.id, fallos = [];
     caja.querySelectorAll('button').forEach(function(b){ b.disabled = true; });
     for (let k = 0; k < archivos.length; k++){
@@ -4158,11 +4242,11 @@ function pintarPantalla(){
   $('prSub').textContent = p.sub || '';
   $('proyector').classList.toggle('con-foto', !!p.foto);
   $('prFondo').hidden = !!p.foto || nivel('diseno') !== 'editar';
-  $('prCuerpo').innerHTML = p.foto ? htmlFoto(p.foto) : p.html();
+  if (!p.foto || !$('prCuerpo').querySelector('.pr-foto[data-foto="' + p.foto + '"] img')) $('prCuerpo').innerHTML = p.foto ? htmlFoto(p.foto) : p.html();
   $('prNum').textContent = (PR.k + 1) + ' / ' + PR.lista.length;
   ponerFondoPr($('proyector'), fondoDe(p.llave));
 }
-async function refrescarDatosPr(){ await traerCambios(); }
+async function refrescarDatosPr(){ const c = await traerCambios(); if (c && c.diseno) aplicarDiseno(); }
 /* cuánto dura la pantalla que se está viendo */
 function duraPr(){ const p = PR.lista[PR.k], s = p && p.foto ? Number(datosPr().segFoto) : 0; return s ? s * 1000 : PR.dura; }
 function programarSiguiente(){
@@ -4249,7 +4333,7 @@ document.addEventListener('visibilitychange', async function(){
 });
 window.addEventListener('resize', function(){ if (PR.modo) pintarPantalla(); });
 
-arrancar();
+arrancar(); programarMirar(4000);
 </script>
 
 </body>
