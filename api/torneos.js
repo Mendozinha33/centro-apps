@@ -381,6 +381,14 @@ export default async function handler(req, res){
       /* invitados: solo el titular los da de alta, les cambia permisos y contraseña o los da de baja */
       if (['altaInvitado','editarInvitado','claveInvitado','bajaInvitado'].indexOf(c.accion) >= 0){
         if (quien.rol !== 'titular') return res.status(403).json({ error: 'Solo el titular puede gestionar los usuarios de torneos.' })
+        /* a cada persona se le ponen sus torneos uno a uno; tienen que ser del titular */
+        let suyos = []
+        if (c.accion === 'altaInvitado' || c.accion === 'editarInvitado'){
+          const pedidos = limpiarTorneos(c.torneos)
+          const hay = pedidos === 'todos' ? [] : await sql`select id from torneos where usuario_id = ${uid}`
+          suyos = pedidos === 'todos' ? [] : pedidos.filter(function(id){ return hay.some(function(t){ return t.id === id }) })
+          if (!suyos.length) return res.status(400).json({ error: 'Marca al menos un torneo para esta persona.' })
+        }
         if (c.accion === 'altaInvitado'){
           const nombre = limpiarNombre(c.nombre).slice(0, 80), correo = String(c.correo || '').trim().toLowerCase().slice(0, 160), clave = String(c.clave || '')
           if (!nombre) return res.status(400).json({ error: 'Pon el nombre de la persona.' })
@@ -391,7 +399,7 @@ export default async function handler(req, res){
           try { ya2 = await sql`select 1 from usuarios where correo = ${correo}` } catch (e) {}
           if (ya1.length || ya2.length) return res.status(409).json({ error: 'Ya hay un usuario con ese correo.' })
           await sql`insert into torneo_invitados (titular, nombre, correo, clave, permisos, torneos)
-                    values (${uid}, ${nombre}, ${correo}, ${cifrarClave(clave)}, ${JSON.stringify(limpiarPermisos(c.permisos))}::jsonb, ${JSON.stringify(limpiarTorneos(c.torneos))}::jsonb)`
+                    values (${uid}, ${nombre}, ${correo}, ${cifrarClave(clave)}, ${JSON.stringify(limpiarPermisos(c.permisos))}::jsonb, ${JSON.stringify(suyos)}::jsonb)`
           return res.status(200).json(await listaInvitados(sql, uid))
         }
         const id = Number(c.id)
@@ -401,7 +409,7 @@ export default async function handler(req, res){
           const nombre = limpiarNombre(c.nombre).slice(0, 80)
           if (!nombre) return res.status(400).json({ error: 'Pon el nombre de la persona.' })
           await sql`update torneo_invitados set nombre = ${nombre}, permisos = ${JSON.stringify(limpiarPermisos(c.permisos))}::jsonb,
-                    torneos = ${JSON.stringify(limpiarTorneos(c.torneos))}::jsonb where id = ${id}`
+                    torneos = ${JSON.stringify(suyos)}::jsonb where id = ${id}`
         }
         if (c.accion === 'claveInvitado'){
           const clave = String(c.clave || '')

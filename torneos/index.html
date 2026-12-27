@@ -667,7 +667,7 @@
     <div>
       <button class="volver" id="btnVolverInv">← Todos los torneos</button>
       <h1 class="titulo">Usuarios de torneos</h1>
-      <p class="sub">Personas que solo entran en Mis torneos, con el perfil que tú elijas: invitado, gestor o administrador.</p>
+      <p class="sub">Personas que solo entran en Mis torneos, con el perfil y los torneos que tú elijas.</p>
     </div>
     <button class="btn btn--cesped" id="btnAltaInv">+ Dar de alta</button>
   </div>
@@ -945,7 +945,7 @@ const ATAJOS = [
 const PERFILES = [
   { id:'invitado', nombre:'Invitado', ayuda:'Solo mira «Partidos y resultados» y «Fase final». No puede cambiar nada.' },
   { id:'gestor', nombre:'Gestor', ayuda:'Pone los resultados y el estado de los partidos, y puede darle al play de «Clasificaciones grupos» y «Fase final». Nada más.' },
-  { id:'admin', nombre:'Administrador', ayuda:'Puede hacer todo en los torneos: crearlos, cambiarlos y borrarlos. Las altas y contraseñas de otras personas siguen siendo solo tuyas.' },
+  { id:'admin', nombre:'Administrador', ayuda:'Puede hacer todo en los torneos que le pongas, y también crear otros nuevos y borrarlos. Las altas y contraseñas de otras personas siguen siendo solo tuyas.' },
   { id:'medida', nombre:'A medida', ayuda:'Tú eliges, apartado por apartado, qué ve y qué puede cambiar.' }
 ];
 let INVITADOS = [];
@@ -967,7 +967,7 @@ function resumenPermisos(i){
   return chips.length ? chips.join('') : '<span class="chip-perm">No ve ningún apartado</span>';
 }
 function resumenTorneos(i){
-  if (i.torneos === 'todos') return 'Todos los torneos';
+  if (i.torneos === 'todos') return 'Todos los torneos (pulsa «Cambiar perfil» para dejarle solo los suyos)';
   const n = TORNEOS.filter(function(t){ return i.torneos.indexOf(t.id) >= 0; }).map(function(t){ return t.nombre; });
   return n.length ? n.join(', ') : 'Ningún torneo';
 }
@@ -1015,7 +1015,7 @@ function formInvitado(i){
   const nuevo = !i;
   const pf = i ? (i.permisos.perfil || 'medida') : 'invitado';
   const p = i ? i.permisos : { clasificacion:'ver', partidos:'ver', final:'ver', equipos:'no', grupos:'no', normas:'no', reglamento:'ver', diseno:'no' };
-  const tor = i ? i.torneos : 'todos';
+  const tor = i ? i.torneos : (TORNEOS.length === 1 ? [TORNEOS[0].id] : []);
   abrirInv(nuevo ? 'Dar de alta a un usuario de torneos' : 'Perfil de ' + i.nombre,
     '<div class="error" id="invError" hidden></div>' +
     '<div class="rejilla2"><div class="campo"><label for="iNombre">Nombre</label><input id="iNombre" type="text" maxlength="80" value="' + escapar(i ? i.nombre : '') + '"></div>' +
@@ -1023,10 +1023,9 @@ function formInvitado(i){
            : '<div class="campo"><span class="lbl">Correo</span><span style="padding:8px 0">' + escapar(i.correo) + '</span></div>') + '</div>' +
     (nuevo ? '<div class="campo"><label for="iClave">Contraseña para entrar</label><div style="display:flex;gap:8px"><input id="iClave" type="text" autocomplete="off" value="' + claveAlAzar() + '"><button class="btn" type="button" id="iOtra">Otra</button></div></div>' : '') +
     '<div class="campo"><span class="lbl">Qué torneos ve</span>' +
-      '<label class="interruptor" style="color:var(--tinta);font-size:14px"><input type="radio" name="iTor" value="todos"' + (tor === 'todos' ? ' checked' : '') + '> Todos (también los que crees después)</label>' +
-      '<label class="interruptor" style="color:var(--tinta);font-size:14px"><input type="radio" name="iTor" value="algunos"' + (tor !== 'todos' ? ' checked' : '') + '> Solo estos:</label>' +
-      '<div class="lista-check" id="iTorneos"' + (tor === 'todos' ? ' hidden' : '') + '>' + (TORNEOS.length ? TORNEOS.map(function(t){
-        return '<label><input type="checkbox" value="' + t.id + '"' + (tor !== 'todos' && tor.indexOf(t.id) >= 0 ? ' checked' : '') + '> ' + escapar(t.nombre) + '</label>';
+      '<span class="nota-peq">' + (tor === 'todos' ? 'Ahora ve todos los torneos, también los que crees después. Deja marcados solo los que deba ver.' : 'Solo verá los que marques. Los demás no le aparecen.') + '</span>' +
+      '<div class="lista-check" id="iTorneos">' + (TORNEOS.length ? TORNEOS.map(function(t){
+        return '<label><input type="checkbox" value="' + t.id + '"' + (tor === 'todos' || tor.indexOf(t.id) >= 0 ? ' checked' : '') + '> ' + escapar(t.nombre) + '</label>';
       }).join('') : '<span class="nota-peq">No hay torneos todavía.</span>') + '</div></div>' +
     '<div class="campo"><span class="lbl">Perfil</span><div class="perfiles">' + PERFILES.map(function(x){
       return '<label><input type="radio" name="iPerfil" value="' + x.id + '"' + (x.id === pf ? ' checked' : '') + '><b>' + x.nombre + '</b><small>' + x.ayuda + '</small></label>';
@@ -1043,7 +1042,6 @@ function formInvitado(i){
   const caja = $('cuerpoInv');
   if (nuevo) $('iOtra').addEventListener('click', function(){ $('iClave').value = claveAlAzar(); });
   caja.querySelectorAll('input[name="iPerfil"]').forEach(function(x){ x.addEventListener('change', function(){ $('iMedida').hidden = x.value !== 'medida'; }); });
-  caja.querySelectorAll('input[name="iTor"]').forEach(function(r1){ r1.addEventListener('change', function(){ $('iTorneos').hidden = r1.value === 'todos' && r1.checked; }); });
   caja.querySelectorAll('[data-atajo]').forEach(function(b){
     b.addEventListener('click', function(){
       const a = ATAJOS[Number(b.dataset.atajo)];
@@ -1054,13 +1052,12 @@ function formInvitado(i){
   $('iGuardar').addEventListener('click', async function(){
     const permisos = { perfil: caja.querySelector('input[name="iPerfil"]:checked').value };
     APARTADOS.forEach(function(ap){ const x = caja.querySelector('input[name="perm_' + ap.id + '"]:checked'); permisos[ap.id] = x ? x.value : 'no'; });
-    const todos = caja.querySelector('input[name="iTor"][value="todos"]').checked;
-    const torneos = todos ? 'todos' : Array.from(caja.querySelectorAll('#iTorneos input:checked')).map(function(x){ return Number(x.value); });
+    const torneos = Array.from(caja.querySelectorAll('#iTorneos input:checked')).map(function(x){ return Number(x.value); });
     const nombre = $('iNombre').value.trim();
     mostrarError('invError', '');
     if (!nombre){ mostrarError('invError', 'Pon el nombre de la persona.'); return; }
     if (permisos.perfil === 'medida' && !APARTADOS.some(function(ap){ return permisos[ap.id] !== 'no'; })){ mostrarError('invError', 'Elige al menos un apartado que pueda ver.'); return; }
-    if (!todos && !torneos.length){ mostrarError('invError', 'Elige al menos un torneo, o «Todos».'); return; }
+    if (!torneos.length){ mostrarError('invError', TORNEOS.length ? 'Marca al menos un torneo para esta persona.' : 'Primero crea un torneo: a cada persona hay que ponerle el suyo.'); $('invError').scrollIntoView({ block:'nearest' }); return; }
     this.disabled = true;
     try{
       if (nuevo){

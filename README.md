@@ -138,3 +138,5 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
   el que toca. Lo cambian el titular y el administrador; se ve en la lista de torneos y bajo el nombre.
 - Casillas de goles: son de texto con teclado numérico. En la fase final no se redibuja la pantalla mientras se escribe
   (`engancharGolesFinal`, `repintarAlSalir`), porque se perdía la casilla y el número.
+- Torneos de cada persona: al dar de alta o cambiar el perfil hay que marcarlos uno a uno (el servidor no admite «todos»).
+  Las altas antiguas con «todos» siguen igual hasta que se editen.
