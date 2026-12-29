@@ -4,6 +4,7 @@
    las clasificaciones no se guardan: se calculan en pantalla a partir de los resultados.
    Los documentos de cada torneo (normas de la competición en Word o PDF, y el PDF del diseño)
    van aparte, en «torneo_archivos», para que el torneo no pese al guardarse a cada cambio. */
+import crypto from 'node:crypto'
 import { bd, faltanAjustes, quienEs, quienEsVivo, cifrarClave, claveCorrecta, crearPaseInvitado } from '../lib/comun.js'
 
 /* Invitados: personas que el titular da de alta solo para esta app, con permisos por apartado:
@@ -58,6 +59,9 @@ async function prepararTablas(sql){
   await sql`create table if not exists torneo_canciones_partes (
     cancion_id integer not null references torneo_canciones(id) on delete cascade,
     n integer not null, datos bytea not null, primary key (cancion_id, n))`
+  await sql`create table if not exists torneo_enlaces (
+    torneo_id integer primary key, usuario_id text not null, codigo text not null unique,
+    creado timestamptz not null default now())`
   tablasListas = true
 }
 
@@ -293,6 +297,38 @@ async function subirCancion(req, res, sql, quien, q, prohibido){
   return res.status(200).json(Object.assign({ id }, await listaArchivos(sql, uid, torneoId, quien)))
 }
 
+/* --- enlace público: quien lo tenga ve, sin usuario ni contraseña, «Partidos y resultados» y «Fase final» de ese torneo.
+   Por aquí solo se puede leer; no da pase, así que no sirve para ninguna otra cosa. --- */
+const DATOS_PUBLICOS = ['equipos','grupos','partidos','reglas','manual','faseFinal','eliminatoria','diseno','estado']
+function codigoNuevo(nombre){
+  const letras = 'abcdefghjkmnpqrstuvwxyz23456789'
+  const base = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30).replace(/^-+|-+$/g, '') || 'torneo'
+  return base + '-' + Array.from({ length: 8 }, function(){ return letras[crypto.randomInt(letras.length)] }).join('')
+}
+async function verPublico(req, res, sql, q){
+  res.setHeader('Cache-Control', 'no-store')
+  if (req.method !== 'GET') return res.status(403).json({ error: 'Este enlace es solo para mirar.' })
+  const codigo = String(q.ver).slice(0, 80)
+  const nada = function(){ return res.status(404).json({ error: 'Este enlace ya no está disponible.' }) }
+  let cuerpo
+  if (q.version){
+    const f = await sql`select t.actualizado::text as version from torneo_enlaces e
+      join torneos t on t.id = e.torneo_id and t.usuario_id = e.usuario_id where e.codigo = ${codigo}`
+    if (!f.length) return nada()
+    cuerpo = { version: f[0].version }
+  } else {
+    const f = await sql`select t.id, t.nombre, t.datos, t.actualizado::text as version from torneo_enlaces e
+      join torneos t on t.id = e.torneo_id and t.usuario_id = e.usuario_id where e.codigo = ${codigo}`
+    if (!f.length) return nada()
+    const datos = {}
+    DATOS_PUBLICOS.forEach(function(k){ if (k in f[0].datos) datos[k] = f[0].datos[k] })
+    cuerpo = { torneo: { id: f[0].id, nombre: f[0].nombre, datos, version: f[0].version } }
+  }
+  /* la misma respuesta sirve unos segundos para todos: aunque lo mire mucha gente, la base de datos casi no lo nota */
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=8')
+  return res.status(200).json(cuerpo)
+}
+
 export default async function handler(req, res){
   if (faltanAjustes()) return res.status(500).json({ error: 'El servidor todavía no tiene puestos sus dos ajustes.' })
   const sql = bd()
@@ -300,6 +336,8 @@ export default async function handler(req, res){
 
   try {
     await prepararTablas(sql)
+
+    if (q.ver) return await verPublico(req, res, sql, q)
 
     /* entrada de un invitado (no lleva pase todavía) */
     if (req.method === 'POST' && (req.body || {}).accion === 'entrar'){
@@ -449,6 +487,19 @@ export default async function handler(req, res){
         return res.status(200).json({ id: filas[0].id, ...(await lista(sql, uid, quien)) })
       }
 
+      /* enlace público del torneo: mirarlo, crearlo o quitarlo (el titular y quien administra torneos) */
+      if (c.accion === 'enlace'){
+        const id = Number(c.id)
+        if (inv || !id || !veTorneo(quien, id)) return prohibido()
+        const t = await sql`select nombre from torneos where id = ${id} and usuario_id = ${uid}`
+        if (!t.length) return res.status(404).json({ error: 'Ese torneo ya no está.' })
+        if (c.hacer === 'quitar') await sql`delete from torneo_enlaces where torneo_id = ${id} and usuario_id = ${uid}`
+        if (c.hacer === 'crear') await sql`insert into torneo_enlaces (torneo_id, usuario_id, codigo)
+          values (${id}, ${uid}, ${codigoNuevo(t[0].nombre)}) on conflict (torneo_id) do nothing`
+        const e = await sql`select codigo from torneo_enlaces where torneo_id = ${id} and usuario_id = ${uid}`
+        return res.status(200).json({ codigo: e.length ? e[0].codigo : null })
+      }
+
       if (c.accion === 'guardar'){
         const id = Number(c.id)
         const nombre = limpiarNombre(c.nombre)
@@ -520,6 +571,7 @@ export default async function handler(req, res){
       await sql`delete from torneos where id = ${id} and usuario_id = ${uid}`
       await sql`delete from torneo_archivos where torneo_id = ${id} and usuario_id = ${uid}`
       await sql`delete from torneo_canciones where torneo_id = ${id} and usuario_id = ${uid}`
+      await sql`delete from torneo_enlaces where torneo_id = ${id} and usuario_id = ${uid}`
       return res.status(200).json(await lista(sql, uid, quien))
     }
 

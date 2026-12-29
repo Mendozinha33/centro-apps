@@ -146,3 +146,6 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
 - Al día solo (`mirar()`): con la página a la vista se pregunta la versión cada 4 s (12 s tras 20 min sin uso ni cambios, 60 s tras
   2 h) y se baja el torneo solo si ha cambiado; también en la lista (cada 10 s) y durante la proyección. Si alguien está escribiendo se
   cambian los demás datos sin tocar su casilla. También llegan los cambios de perfil, las bajas y los documentos, fotos y música.
+- Enlace para el público (`/torneos?ver=código`, tabla `torneo_enlaces`, uno por torneo): sin usuario ni contraseña se ven Partidos y
+  Fase final, solo lectura (`verPublico()` en `api/torneos.js` solo admite GET y manda solo `DATOS_PUBLICOS`). Se crea, copia y quita con el
+  botón «Enlace para el público» del torneo. Pregunta cada 12 s y las respuestas se comparten 8 s entre todos los que miran.

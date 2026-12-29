@@ -287,6 +287,9 @@
   .partido__abajo input[type=time]{width:104px;}
   .partido__abajo .tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:#EDF1F0;color:var(--tinta);}
   .partido__abajo .mover{margin-left:auto;display:inline-flex;gap:4px;}
+  .dato-pub{font-weight:600;color:var(--tinta);overflow-wrap:anywhere;min-width:0;}
+  .dato-pub--vacio{font-weight:400;color:var(--apagado);}
+  .cruce .gana .dato-pub{color:var(--cesped-hondo);font-weight:700;}
   .partido.movido{animation:resalte 1s ease;}
   @keyframes resalte{from{background:var(--cesped-suave);}to{background:transparent;}}
   .dia h3{margin:0;padding:10px 20px;font-size:13px;font-weight:700;color:var(--tinta);background:var(--cesped-suave);
@@ -697,6 +700,7 @@
         <button class="btn btn--play" id="playGrupos" title="Pasa sola cada clasificación a pantalla completa"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Clasificaciones grupos</button>
         <button class="btn btn--play" id="playFinal" title="Pasa sola la fase final a pantalla completa"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Fase final</button>
       </span>
+      <button class="btn btn--mini" id="btnEnlace" hidden>🔗 Enlace para el público</button>
       <span class="guardado" id="estadoGuardado"></span>
     </div>
   </div>
@@ -822,7 +826,42 @@ function porNombre(a, b){ return String(a).localeCompare(String(b), 'es', { sens
 function guardarPase(p){ try{ p ? localStorage.setItem('apps_pase', p) : (localStorage.removeItem('apps_pase'), localStorage.removeItem('calendario_pase')); }catch(e){} }
 function leerPase(){ try{ return localStorage.getItem('apps_pase') || localStorage.getItem('calendario_pase') || ''; }catch(e){ return ''; } }
 
+/* ---------- enlace público (/torneos?ver=código): solo mirar, sin usuario ni contraseña ----------
+   No usa ni toca la sesión que pueda haber en este aparato. */
+const PUBLICO = new URLSearchParams(location.search).get('ver') || '';
+async function apiPublica(ruta, metodo){
+  if (metodo && metodo !== 'GET') throw new Error('Este enlace es solo para mirar.');
+  if (/[?&]archivos=/.test(ruta)) return { archivos:[], canciones:[] };
+  let r;
+  try{ r = await fetch('/api/torneos?ver=' + encodeURIComponent(PUBLICO) + (/[?&]version=/.test(ruta) ? '&version=1' : '')); }
+  catch(e){ throw new Error('No hay conexión. Comprueba internet y vuelve a probar.'); }
+  let d = {}; try{ d = await r.json(); }catch(e){}
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Algo ha fallado. Vuelve a probar en un momento.'), { status: r.status });
+  return d;
+}
+function publicoCaido(texto){
+  T = null; quitarDiseno(); ver('pantallaTorneo', false); ver('cargando', true); $('cargando').textContent = texto;
+}
+async function abrirPublico(){
+  const marca = document.querySelector('.marca'); marca.removeAttribute('href'); marca.removeAttribute('title');
+  marca.querySelector('.marca__t').textContent = 'Torneo'; document.title = 'Torneo';
+  ver('btnVolver', false); $('cargando').textContent = 'Abriendo el torneo…';
+  YO = { rol:'invitado', permisos:{ perfil:'invitado', partidos:'ver', final:'ver' } };
+  let d;
+  try{ d = await apiPublica(''); }
+  catch(e){
+    publicoCaido(e.message);
+    if (e.status !== 404) setTimeout(abrirPublico, 8000);
+    return;
+  }
+  ponerTorneo(d.torneo); aplicarDiseno();
+  pestana = 'partidos'; document.title = T.nombre; $('nombreTorneo').value = T.nombre;
+  ver('cargando', false); ver('pantallaTorneo', true);
+  permisosEnPantalla(); pintarPestanas(); pintarVista(); programarMirar();
+}
+
 async function api(ruta, metodo, cuerpo){
+  if (PUBLICO) return apiPublica(ruta, metodo);
   const cab = { 'Content-Type':'application/json' };
   const pase = leerPase(); if (pase) cab['Authorization'] = 'Bearer ' + pase;
   let r;
@@ -842,6 +881,7 @@ function cerrarSesion(){
   ver('pantallaEntrada', true); $('quien').textContent = '';
 }
 async function arrancar(){
+  if (PUBLICO) return abrirPublico();
   if (leerPase()){
     try{
       const info = JSON.parse(decodeURIComponent(escape(atob(leerPase().split('.')[0].replace(/-/g,'+').replace(/_/g,'/')))));
@@ -893,6 +933,7 @@ function permisosLista(){ ver('btnNuevo', !esInvitado()); ver('btnInvitados', YO
 /* lo que puede hacer cada perfil con el torneo abierto */
 function permisosEnPantalla(){
   $('nombreTorneo').readOnly = esInvitado();
+  ver('btnEnlace', !esInvitado());
   ver('playGrupos', perfil() !== 'invitado' && nivel('clasificacion') !== 'no');
   ver('playFinal', perfil() !== 'invitado' && nivel('final') !== 'no');
   $('estadoGuardado').innerHTML = puedeEditarAlgo() ? 'Guardado' : '<span class="solo-ver">Solo ver</span>';
@@ -1114,6 +1155,39 @@ function mensajeAccesoInv(nombre, correo, clave, nueva){
   });
 }
 
+/* enlace público del torneo abierto */
+$('btnEnlace').addEventListener('click', async function(){
+  const b = this; b.disabled = true;
+  try{ pintarEnlace(T.id, (await api('/api/torneos', 'POST', { accion:'enlace', id: T.id })).codigo); }
+  catch(e){ alert(e.message); }
+  b.disabled = false;
+});
+function pintarEnlace(id, codigo){
+  const hacer = async function(b, que){
+    b.disabled = true;
+    try{ pintarEnlace(id, (await api('/api/torneos', 'POST', { accion:'enlace', id: id, hacer: que })).codigo); }
+    catch(e){ alert(e.message); b.disabled = false; }
+  };
+  const que = '<p style="margin:0">Quien abra el enlace ve <b>Partidos y resultados</b> y <b>Fase final</b> de este torneo, sin usuario ni contraseña. No puede cambiar nada, y los resultados se le ponen al día solos.</p>';
+  if (!codigo){
+    abrirInv('Enlace para el público', que + '<div class="ventana__pie"><button class="btn btn--cesped" id="eCrear">Crear el enlace</button></div>');
+    $('eCrear').addEventListener('click', function(){ hacer(this, 'crear'); });
+    return;
+  }
+  const url = location.origin + '/torneos?ver=' + codigo;
+  abrirInv('Enlace para el público', que + '<p class="mensaje" id="textoEnlace" style="overflow-wrap:anywhere">' + escapar(url) + '</p>' +
+    '<div class="ventana__pie" style="flex-wrap:wrap"><button class="btn btn--peligro" id="eQuitar">Quitar el enlace</button><button class="btn" id="eCopiar">Copiar</button>' +
+    '<a class="btn btn--cesped" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Sigue los partidos y resultados del torneo aquí:\n' + url) + '">Enviar por WhatsApp</a></div>');
+  $('eCopiar').addEventListener('click', async function(){
+    try{ await navigator.clipboard.writeText(url); this.textContent = '¡Copiado!'; }
+    catch(e){ const r1 = document.createRange(); r1.selectNodeContents($('textoEnlace')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r1); this.textContent = 'Selecciona y copia'; }
+  });
+  $('eQuitar').addEventListener('click', async function(){
+    const b = this;
+    if (await seguro('¿Quitar el enlace? Quien lo tenga dejará de ver el torneo. Si luego creas otro, será distinto.')) hacer(b, 'quitar');
+  });
+}
+
 /* nuevo torneo */
 (function(){
   $('nGrupos').innerHTML = Array.from({ length:16 }, function(_, i){ return '<option value="' + (i+1) + '">' + (i+1) + '</option>'; }).join('');
@@ -1150,6 +1224,7 @@ function datosIniciales(numGrupos, pasan){
 
 /* ---------- abrir un torneo ---------- */
 async function segunDireccion(){
+  if (PUBLICO) return;
   if (location.hash === '#usuarios' && YO && YO.rol === 'titular'){ await guardarYa(); T = null; return mostrarInvitados(); }
   ver('pantallaInvitados', false);
   const m = location.hash.match(/t=(\d+)/);
@@ -1203,6 +1278,7 @@ async function traerCambios(){
   let v;
   try{ v = await api('/api/torneos?version=' + id); }
   catch(e){
+    if (PUBLICO){ if (e.status === 404) publicoCaido(e.message); return null; }
     if ((e.status === 404 || e.status === 403) && sigue()){ pararProyeccion(); T = null; location.hash = ''; await cargarLista(); mostrarLista(); avisoSuelto('Ese torneo ya no está disponible para ti.'); }
     return null;
   }
@@ -1255,11 +1331,11 @@ function repintarPr(){
 let tAvisoSuelto = null;
 function avisoSuelto(t){ const c = $('avisoSuelto'); c.textContent = t; c.hidden = false; clearTimeout(tAvisoSuelto); tAvisoSuelto = setTimeout(function(){ c.hidden = true; }, 7000); }
 /* cada cuánto: 4 s con movimiento; más despacio si llevan mucho rato sin tocar nada ni haber cambios */
-function cadaCuanto(){ const q = Date.now() - ultimoUso; return (q < 20 * 60000 ? 4000 : q < 2 * 3600000 ? 12000 : 60000) * (T ? 1 : 2.5); }
+function cadaCuanto(){ const q = Date.now() - ultimoUso; if (PUBLICO) return q < 2 * 3600000 ? 12000 : 60000; return (q < 20 * 60000 ? 4000 : q < 2 * 3600000 ? 12000 : 60000) * (T ? 1 : 2.5); }
 function programarMirar(ms){ clearTimeout(tMirar); tMirar = setTimeout(mirar, ms === undefined ? cadaCuanto() : ms); }
 async function mirar(){
   if (mirando) return;
-  if (document.visibilityState !== 'visible' || !YO || !leerPase()){ programarMirar(); return; }
+  if (document.visibilityState !== 'visible' || !YO || !(PUBLICO || leerPase())){ programarMirar(); return; }
   if (Date.now() - ultimoToque < 600){ programarMirar(700); return; }     // no cambiar la pantalla justo al tocar un botón
   mirando = true;
   try{
@@ -1345,6 +1421,7 @@ function normalizar(d){
 /* ---------- guardado automático ---------- */
 let temporizador = null, guardando = false, pendiente = false;
 function cambiado(){
+  if (PUBLICO) return;
   pendiente = true; ediciones++; refrescarEstados();
   $('estadoGuardado').textContent = 'Cambios sin guardar…'; $('estadoGuardado').className = 'guardado';
   clearTimeout(temporizador); temporizador = setTimeout(guardarYa, 700);
@@ -1438,9 +1515,17 @@ function pintarVista(){
     v.querySelectorAll('[data-ir]').forEach(function(b){ b.hidden = true; });
     if (nivel(pestana) === 'no'){ v.innerHTML = '<div class="tarjeta"><p class="vacio">No tienes acceso a este apartado.</p></div>'; return; }
     if (nivel(pestana) === 'ver') soloVer(v);
+    if (PUBLICO) comoTexto(v);
     if (nivel(pestana) === 'resultados') soloVer(v, CAMPOS_RESULTADO);
     if (perfil() === 'invitado') v.querySelectorAll('[data-accion="exportarPdf"]').forEach(function(b){ b.hidden = true; });
   }
+}
+/* enlace público: en vez de casillas apagadas, los equipos, días y horas como texto normal (los nombres se ven enteros) */
+function comoTexto(v){
+  const texto = function(el, t, clase){ const x = document.createElement('span'); x.className = clase; x.textContent = t; x.hidden = el.hidden; el.replaceWith(x); };
+  v.querySelectorAll('select').forEach(function(x){ const o = x.selectedOptions[0]; texto(x, x.value && o ? o.textContent : 'Por decidir', 'dato-pub' + (x.value ? '' : ' dato-pub--vacio')); });
+  v.querySelectorAll('input[type="date"]').forEach(function(x){ if (x.value) texto(x, diaBonito(x.value), 'dato-pub'); });
+  v.querySelectorAll('input[type="time"]').forEach(function(x){ if (x.value) texto(x, x.value, 'dato-pub'); });
 }
 /* apartado en «solo ver»: se pueden mirar y descargar cosas, pero no cambiar nada */
 const LIBRES_SOLO_VER = '[data-vergrupo],[data-verdoc],[data-bajardoc],[data-accion="exportarPdf"],[data-valores]';
