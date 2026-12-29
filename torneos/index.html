@@ -1522,6 +1522,7 @@ function pintarVista(){
 }
 /* enlace público: en vez de casillas apagadas, los equipos, días y horas como texto normal (los nombres se ven enteros) */
 function comoTexto(v){
+  if (pestana === 'final') v.querySelectorAll('.desempates').forEach(function(x){ x.closest('section').hidden = true; });   // la fase final, desde el primer cuadrangular
   const texto = function(el, t, clase){ const x = document.createElement('span'); x.className = clase; x.textContent = t; x.hidden = el.hidden; el.replaceWith(x); };
   v.querySelectorAll('select').forEach(function(x){ const o = x.selectedOptions[0]; texto(x, x.value && o ? o.textContent : 'Por decidir', 'dato-pub' + (x.value ? '' : ' dato-pub--vacio')); });
   v.querySelectorAll('input[type="date"]').forEach(function(x){ if (x.value) texto(x, diaBonito(x.value), 'dato-pub'); });
