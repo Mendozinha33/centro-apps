@@ -3029,7 +3029,7 @@ function puestoFF(l, pos){
    Con dos cuadrangulares de 4 y entre 4 y 8 grupos: pasan los primeros y se completa hasta 8 con los mejores segundos.
    El mejor y el segundo mejor segundo van al cuadrangular 2; el tercero (y el cuarto), al 1. Los primeros, por orden de grupo.
    Devuelve, por cuadrangular y casilla, { txt, id }; o null si los equipos se ponen a mano. */
-const TXT_MEJOR_SEG = ['Mejor segundo', 'Segundo mejor segundo', 'Tercer mejor segundo', 'Cuarto mejor segundo'];
+const TXT_MEJOR_SEG = ['Mejor segundo', '2º mejor segundo', '3º mejor segundo', '4º mejor segundo'];
 function casillasFF(){
   const f = ff(); if (!f || f.liguillas.length !== 2 || f.liguillas.some(function(l){ return l.equipos.length !== 4; })) return null;
   const ps = f.liguillas[0].partidos.concat(f.liguillas[1].partidos);      // los torneos ya jugados con equipos a mano no se tocan
