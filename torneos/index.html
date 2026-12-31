@@ -269,7 +269,9 @@
   .slots .elegir-eq{flex:1;}
   .slots .plaza{flex:1;min-width:0;display:grid;gap:4px;}
   .slots .plaza .elegir-eq{width:100%;}
-  .mejor-seg{justify-self:start;font-size:12px;font-weight:700;background:var(--ambar);color:#fff;border-radius:5px;padding:2px 7px;}
+  .mejor-seg{justify-self:start;max-width:100%;font:inherit;font-size:12px;font-weight:700;background:var(--ambar);color:#fff;border:1px solid var(--ambar);border-radius:5px;padding:2px 7px;}
+  .mejor-seg option{background:#fff;color:var(--tinta);}
+  .mejor-seg--no{background:transparent;color:var(--apagado);border-color:var(--linea);font-weight:500;}
   .mejor-seg__eq{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--tinta);overflow-wrap:anywhere;}
   .liguilla{margin-bottom:22px;}
   .liguilla .tarjeta__cab input{font-family:var(--serif);font-size:20px;font-weight:500;border:1px solid transparent;border-radius:5px;
@@ -3094,38 +3096,44 @@ function tablaLiguilla(l, c, hayFinal, hayTercero){
     }).join('') + '</tbody></table></div>';
 }
 
-/* mejores segundos que entran en los cuadrangulares (cuando de cada grupo solo pasa el 1º):
-   puestos[id] dice cuál es cada uno; huecos[liguilla][casilla], a quién le toca una casilla vacía.
-   Con 3 mejores segundos y 2 cuadrangulares: el 1º y el 2º mejor van al cuadrangular 2 y el 3º al 1. */
+/* mejores segundos en los cuadrangulares: qué casilla es del mejor (0), del segundo mejor (1) y del tercer mejor segundo (2).
+   Si se elige a mano queda en l.plazas (-1 = ninguno). Si no, con dos cuadrangulares de 4: el tercero va al 1 y los otros dos al 2;
+   manda el puesto que sale de los grupos y, para equipos puestos a mano que no salen ahí, las últimas casillas. */
 const TXT_MEJOR_SEG = ['Mejor segundo', 'Segundo mejor segundo', 'Tercer mejor segundo'];
 const REPARTO_SEG = [[2], [0, 1]];
 function mejoresSegundosFF(){
-  const f = ff(), r = T.datos.reglas, res = { puestos: {}, huecos: f.liguillas.map(function(){ return {}; }), fin: false };
-  const tablas = calcularTodo().tablas.filter(function(t){ return t.filas.length; });
-  if (r.clasifican !== 1 || tablas.length < 2) return res;
-  const plazas = f.liguillas.reduce(function(n, l){ return n + l.equipos.length; }, 0);
-  const n = Math.max(r.mejores || 0, plazas - tablas.length);
-  if (n < 1) return res;
-  res.fin = tablas.every(function(t){ return t.total && t.jugados === t.total; });
-  const empezado = tablas.every(function(t){ return t.filas.some(function(x){ return x.pj > 0; }); });   // sin resultados, el orden no dice nada
-  const seg = compararPuesto(tablas, 1).slice(0, n);
-  const info = function(i){ return { txt: TXT_MEJOR_SEG[i] || (i + 1) + 'º mejor segundo', id: empezado && seg[i] ? seg[i].fila.id : '' }; };
-  if (empezado) seg.forEach(function(m, i){ res.puestos[m.fila.id] = info(i); });
-  if (n === 3 && f.liguillas.length === 2){
-    const puestos = {}; f.liguillas.forEach(function(l){ l.equipos.forEach(function(id){ if (id) puestos[id] = 1; }); });
-    f.liguillas.forEach(function(l, k){
-      const faltan = REPARTO_SEG[k].map(info).filter(function(x){ return !x.id || !puestos[x.id]; });
-      const vacias = l.equipos.map(function(id, i){ return id ? -1 : i; }).filter(function(i){ return i >= 0; });
-      const ultimas = vacias.slice(-faltan.length);
-      if (faltan.length) ultimas.forEach(function(casilla, i){ res.huecos[k][casilla] = faltan[i]; });
-    });
+  const f = ff(), r = T.datos.reglas, tablas = calcularTodo().tablas.filter(function(t){ return t.filas.length; });
+  const fin = tablas.length > 0 && tablas.every(function(t){ return t.total && t.jugados === t.total; });
+  const empezado = tablas.length > 1 && tablas.every(function(t){ return t.filas.some(function(x){ return x.pj > 0; }); });   // sin resultados, el orden no dice nada
+  const seg = empezado ? compararPuesto(tablas, 1).slice(0, 3).map(function(m){ return m.fila.id; }) : [];
+  const res = { seg: seg, fin: fin, rol: f.liguillas.map(function(l){ return l.equipos.map(function(){ return -1; }); }) };
+  if (f.liguillas.some(function(l){ return Array.isArray(l.plazas); })){
+    f.liguillas.forEach(function(l, k){ l.equipos.forEach(function(_, i){ const n = (l.plazas || [])[i]; if (TXT_MEJOR_SEG[n]) res.rol[k][i] = n; }); });
+    return res;
   }
+  if (f.liguillas.length !== 2 || f.liguillas.some(function(l){ return l.equipos.length !== 4; })) return res;
+  const directos = {}, usados = {};
+  if (empezado) tablas.forEach(function(t){ t.filas.slice(0, r.clasifican).forEach(function(x){ directos[x.id] = 1; }); });
+  if (r.clasifican === 1) f.liguillas.forEach(function(l, k){ l.equipos.forEach(function(id, i){ const n = id ? seg.indexOf(id) : -1; if (n >= 0 && !usados[n]){ res.rol[k][i] = n; usados[n] = 1; } }); });
+  const pasanDirectos = r.clasifican * tablas.length >= 8;
+  f.liguillas.forEach(function(l, k){
+    const faltan = REPARTO_SEG[k].filter(function(n){ return !usados[n]; });
+    const libres = l.equipos.map(function(id, i){ return i; }).filter(function(i){ const id = l.equipos[i]; return res.rol[k][i] < 0 && (id ? !directos[id] : !pasanDirectos); });
+    if (faltan.length) libres.slice(-faltan.length).forEach(function(i, j){ res.rol[k][i] = faltan[j]; });
+  });
   return res;
 }
-function mejorSegHtml(x, fin, conNombre){
-  if (!x) return '';
-  return '<span class="mejor-seg">' + x.txt + (x.id && !fin ? ' (por ahora)' : '') + '</span>' +
-    (conNombre && x.id ? '<span class="mejor-seg__eq">' + escudo(equipo(x.id), 22) + '<span>' + escapar(equipo(x.id).nombre) + '</span></span>' : '');
+/* el rótulo de una casilla; quien puede cambiar la fase final lo elige en un desplegable */
+function mejorSegHtml(s, l, nLig, k){
+  const n = s.rol[nLig][k], id = l.equipos[k], sale = n >= 0 ? s.seg[n] : '', edita = nivel('final') === 'editar';
+  const quien = function(){ return '<span class="mejor-seg__eq">' + escudo(equipo(sale), 22) + '<span>' + escapar(equipo(sale).nombre) + (s.fin ? '' : ' (por ahora)') + '</span></span>'; };
+  let h = '';
+  if (edita) h = '<select class="mejor-seg' + (n < 0 ? ' mejor-seg--no' : '') + '" data-ffplaza="' + l.id + '" data-idx="' + k + '" aria-label="Puesto de la casilla ' + (k + 1) + '"><option value="-1">Sin rótulo</option>' +
+    TXT_MEJOR_SEG.map(function(t, i){ return '<option value="' + i + '"' + (i === n ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>';
+  else if (n >= 0) h = '<span class="mejor-seg">' + TXT_MEJOR_SEG[n] + '</span>';
+  if (sale && !id) h += quien();
+  if (edita && sale && id && sale !== id) h += '<span class="origen">Según los grupos sería ' + escapar(equipo(sale).nombre) + (s.fin ? '' : ' (por ahora)') + '</span>';
+  return h;
 }
 
 function vistaLiguillas(){
@@ -3164,8 +3172,8 @@ function vistaLiguillas(){
     html += '<section class="tarjeta liguilla"><div class="tarjeta__cab"><input type="text" maxlength="40" value="' + escapar(l.nombre) + '" data-ffnombre="' + l.id + '" aria-label="Nombre">' +
       (c.total ? chapaGrupo(c) : '') + '</div>' +
       '<div class="slots">' + l.equipos.map(function(id, k){
-        const seg = id ? segs.puestos[id] : segs.huecos[nLig][k];
-        return '<label>' + (k + 1) + '. <span class="plaza">' + mejorSegHtml(seg, segs.fin, !id) + '<select class="elegir-eq' + (id ? '' : ' vacio-eq') + (!id && seg && seg.id ? ' con-seg' : '') + '" data-ffslot="' + l.id + '" data-idx="' + k + '" aria-label="Equipo ' + (k + 1) + '">' +
+        const conSeg = !id && segs.rol[nLig][k] >= 0 && segs.seg[segs.rol[nLig][k]];
+        return '<label>' + (k + 1) + '. <span class="plaza">' + mejorSegHtml(segs, l, nLig, k) + '<select class="elegir-eq' + (id ? '' : ' vacio-eq') + (conSeg ? ' con-seg' : '') + '" data-ffslot="' + l.id + '" data-idx="' + k + '" aria-label="Equipo ' + (k + 1) + '">' +
           '<option value="">' + (id ? '— Quitar —' : 'Elige equipo…') + '</option>' + opcionesEquipos(id) + '</select></span></label>';
       }).join('') + '</div>' +
       '<div class="dentro"><div>' +
@@ -3238,6 +3246,15 @@ function engancharLiguillas(v){
     i.addEventListener('input', function(){
       const f = ff(), k = i.dataset.ffnombre, o = k === 'final' ? f.final : k === 'tercero' ? f.tercero : ligPorId(k);
       o.nombre = i.value.replace(/\s+/g, ' ').trim().slice(0, 40) || o.nombre; cambiado();
+    });
+  });
+  v.querySelectorAll('[data-ffplaza]').forEach(function(sel){
+    sel.addEventListener('change', function(){
+      const f = ff(), n = Number(sel.value), rol = mejoresSegundosFF().rol;      // se quedan fijos los que se ven, menos el que se cambia
+      f.liguillas.forEach(function(l, k){
+        l.plazas = rol[k].map(function(x, i){ return l.id === sel.dataset.ffplaza && i === Number(sel.dataset.idx) ? n : x === n ? -1 : x; });
+      });
+      cambiado(); repintarQuieto();
     });
   });
   v.querySelectorAll('[data-ffslot]').forEach(function(sel){
