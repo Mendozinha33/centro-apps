@@ -149,5 +149,6 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
 - Enlace para el público (`/torneos?ver=código`, tabla `torneo_enlaces`, uno por torneo): sin usuario ni contraseña se ven Partidos y
   Fase final, solo lectura (`verPublico()` en `api/torneos.js` solo admite GET y manda solo `DATOS_PUBLICOS`). Se crea, copia y quita con el
   botón «Enlace para el público» del torneo. Pregunta cada 12 s y las respuestas se comparten 8 s entre todos los que miran.
-- Mejores segundos en los cuadrangulares (`mejoresSegundosFF()`): cada casilla lleva su rótulo (mejor, segundo mejor o tercer mejor segundo).
-  Se elige en el desplegable de la casilla (`l.plazas`); si no se toca, el tercero va al cuadrangular 1 y los otros dos al 2 (`REPARTO_SEG`).
+- Equipos de los cuadrangulares automáticos (`casillasFF()` y `colocarFF()`): con dos cuadrangulares de 4 y de 4 a 8 grupos salen de las
+  clasificaciones: primeros por orden de grupo; mejor y segundo mejor segundo al 2, tercero al 1. Cada partido guarda sus casillas (`sl`, `sv`),
+  así que al cambiar de equipo conserva día, hora y resultado. En los demás casos los equipos se eligen a mano.

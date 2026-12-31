@@ -163,7 +163,7 @@ function soloResultados(guardados, enviados, cambiados){
     const x = van.get(clave)
     if (clave.startsWith('lig:')){
       const pen = {}
-      ;(Array.isArray(p.equipos) ? p.equipos : []).forEach(function(id){ const n = gol((x.penaltis || {})[id]); if (id && n !== null) pen[id] = n })
+      ;(guardados.equipos || []).map(function(e){ return e && e.id }).forEach(function(id){ const n = gol((x.penaltis || {})[id]); if (id && n !== null) pen[id] = n })
       p.penaltis = pen; return
     }
     ;['gl','gv','pl','pv'].forEach(function(k){ const n = gol(x[k]); if (n === null && !(k in p)) return; p[k] = n })
