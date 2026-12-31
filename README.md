@@ -152,3 +152,4 @@ La misma app que Facturas Osemy (mismo `facturas/index.html` y mismo `api/factur
 - Equipos de los cuadrangulares automáticos (`casillasFF()` y `colocarFF()`): con dos cuadrangulares de 4 y de 4 a 8 grupos salen de las
   clasificaciones: primeros por orden de grupo; mejor y segundo mejor segundo al 2, tercero al 1. Cada partido guarda sus casillas (`sl`, `sv`),
   así que al cambiar de equipo conserva día, hora y resultado. En los demás casos los equipos se eligen a mano.
+- Botón «Todo junto» (`pantallasDe('todo')`): pasa seguidas las pantallas de los grupos y las de la fase final.

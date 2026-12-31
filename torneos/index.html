@@ -702,6 +702,7 @@
       <span class="botones-play">
         <button class="btn btn--play" id="playGrupos" title="Pasa sola cada clasificación a pantalla completa"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Clasificaciones grupos</button>
         <button class="btn btn--play" id="playFinal" title="Pasa sola la fase final a pantalla completa"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Fase final</button>
+        <button class="btn btn--play" id="playTodo" title="Pasa solas las clasificaciones de los grupos y, después, la fase final"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Todo junto</button>
       </span>
       <button class="btn btn--mini" id="btnEnlace" hidden>🔗 Enlace para el público</button>
       <span class="guardado" id="estadoGuardado"></span>
@@ -939,6 +940,7 @@ function permisosEnPantalla(){
   ver('btnEnlace', !esInvitado());
   ver('playGrupos', perfil() !== 'invitado' && nivel('clasificacion') !== 'no');
   ver('playFinal', perfil() !== 'invitado' && nivel('final') !== 'no');
+  ver('playTodo', perfil() !== 'invitado' && nivel('clasificacion') !== 'no' && nivel('final') !== 'no');
   $('estadoGuardado').innerHTML = puedeEditarAlgo() ? 'Guardado' : '<span class="solo-ver">Solo ver</span>';
 }
 function mostrarLista(){
@@ -998,7 +1000,7 @@ const ATAJOS = [
 ];
 const PERFILES = [
   { id:'invitado', nombre:'Invitado', ayuda:'Solo mira «Partidos y resultados» y «Fase final». No puede cambiar nada.' },
-  { id:'gestor', nombre:'Gestor', ayuda:'Pone los resultados y el estado de los partidos, y puede darle al play de «Clasificaciones grupos» y «Fase final». Nada más.' },
+  { id:'gestor', nombre:'Gestor', ayuda:'Pone los resultados y el estado de los partidos, y puede darle al play de «Clasificaciones grupos», «Fase final» y «Todo junto». Nada más.' },
   { id:'admin', nombre:'Administrador', ayuda:'Puede hacer todo en los torneos que le pongas, y también crear otros nuevos y borrarlos. Las altas y contraseñas de otras personas siguen siendo solo tuyas.' },
   { id:'medida', nombre:'A medida', ayuda:'Tú eliges, apartado por apartado, qué ve y qué puede cambiar.' }
 ];
@@ -4257,6 +4259,7 @@ function urlFoto(id){
 function fotoDe(clave){ const id = datosPr().entre[clave]; return id && ARCHIVOS.some(function(a){ return a.tipo === 'foto' && String(a.id) === String(id); }) ? id : null; }
 /* las pantallas de un modo, cada una con su clave; dos seguidas del mismo grupo llevan clave distinta */
 function pantallasDe(modo){
+  if (modo === 'todo') return pantallasDe('grupos').concat(pantallasDe('final'));      // primero los grupos y después la fase final
   if (modo === 'final' && !ff() && !cuadro()) return PR.modo === 'final' ? pantallasFinal() : [];
   const veces = {};
   return (modo === 'grupos' ? pantallasGrupos() : pantallasFinal()).map(function(p){
@@ -4368,7 +4371,7 @@ function abrirPanel(cual){
   const pn = $('prPanel');
   pn.innerHTML = '<h3>' + (cual === 'musica' ? 'Música' : 'Fotos entre las pantallas') + '</h3><div></div><div class="pie"><span></span><button type="button" class="listo">Listo</button></div>';
   pn.querySelector('.listo').addEventListener('click', cerrarPanelFondo);
-  if (cual === 'musica') pintarMusica(pn.children[1]); else pintarFotos(pn.children[1], [PR.modo]);
+  if (cual === 'musica') pintarMusica(pn.children[1]); else pintarFotos(pn.children[1], PR.modo === 'todo' ? ['grupos','final'] : [PR.modo]);
   pn.hidden = false;
 }
 
@@ -4449,6 +4452,7 @@ function moverRaton(){
 }
 $('playGrupos').addEventListener('click', function(){ empezarProyeccion('grupos'); });
 $('playFinal').addEventListener('click', function(){ empezarProyeccion('final'); });
+$('playTodo').addEventListener('click', function(){ empezarProyeccion('todo'); });
 $('prStop').addEventListener('click', pararProyeccion);
 $('prFondo').addEventListener('click', function(){ abrirPanel('fondo'); });
 $('prMusica').addEventListener('click', function(){ abrirPanel('musica'); });
